@@ -2508,7 +2508,7 @@
 
         function formatPeriodText(meta = state.meta) {
             if (meta?.reportMonth && meta?.reportYearBE) {
-                return `${meta.reportMonth} พ.ศ. ${meta.reportYearBE}`;
+                return `${meta.reportMonth} พ.ศ. ${String(meta.reportYearBE).replace(/^\s*พ\.ศ\.\s*/, '')}`;
             }
             if (meta?.startDate && THAI_MONTHS.includes(meta.startDate)) {
                 const yr = String(meta.endDate || DEFAULT_YEAR_BE).replace(/^พ\.ศ\.\s*/, '');
@@ -5525,7 +5525,7 @@
                 sumKg += kg;
                 sumWaste += w;
                 const mTxt = r.meta?.reportMonth || r.meta?.startDate || '-';
-                const yTxt = r.meta?.reportYearBE ? `พ.ศ. ${r.meta.reportYearBE}` : (r.meta?.endDate || '-');
+                const yTxt = r.meta?.reportYearBE ? `พ.ศ. ${String(r.meta.reportYearBE).replace(/^\s*พ\.ศ\.\s*/, '')}` : (r.meta?.endDate || '-');
                 rows.push([
                     r.meta?.targetGroup || '-',
                     r.meta?.houseNo || '-',
@@ -5908,8 +5908,6 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-2">
-                        ${r.data ? `<button type="button" onclick="loadRecord('${r.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-display text-xs font-semibold">เปิดแก้ไข</button>` : ''}
-                        ${r.source !== 'cloud' ? `<button type="button" onclick="deleteLocalRecord('${r.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-display text-xs font-semibold">ลบ</button>` : ''}
                     </div>
                 </div>
             `).join('');
