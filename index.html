@@ -4708,6 +4708,225 @@
         }
 
         // ==================== EXCEL EXPORT (.XLSX) ====================
+        // ตารางข้อมูลที่กรอกของกิจกรรมหนึ่ง (ใช้ทั้งไฟล์ Excel และส่งขึ้น Google Sheets)
+        function buildActivityAoa(act, sum) {
+            let aoa = [[act.title], []];
+
+            if (act.specialType === 'fertilizer') {
+                const d = normalizeFertData(state.data['1.2'], act);
+                const mode = d.mode || 'both';
+                const appendCropSheetRows = (cropKey, cropLabel) => {
+                    aoa.push([`=== กรณีพื้นที่ปลูก${cropLabel} ===`]);
+                    const appendSideRows = (sideKey, sideTitle) => {
+                        aoa.push([sideTitle]);
+                        aoa.push([
+                            '#', 'ประเภทปุ๋ย/สารปรับปรุงดิน', 'สูตร/ชนิด',
+                            'ปริมาณ (กิโลกรัม)', 'N (%)', 'ปริมาณ N (กิโลกรัมไนโตรเจน)',
+                            'เชื้อเพลิง/ไฟฟ้า', 'ปริมาณเชื้อเพลิง',
+                            'ปล่อยจากหน่วยกิโลกรัมไนโตรเจน (kgCO2eq)', 'ปล่อยจากหน่วยกิโลกรัม (kgCO2eq)',
+                            'ปล่อยจากเชื้อเพลิง/ไฟฟ้า (kgCO2eq)', 'การปล่อยรวม (kgCO2eq)'
+                        ]);
+                        (d[cropKey][sideKey] || []).forEach((r, i) => {
+                            const det = act.calcFertRowDetail(r, cropLabel);
+                            aoa.push([
+                                i + 1,
+                                r.fertType,
+                                r.formula || '-',
+                                Number(det.qtyKg.toFixed(4)),
+                                det.hasNitrogen ? parseNum(r.nPct) : '-',
+                                det.hasNitrogen ? Number(det.nKg.toFixed(4)) : '-',
+                                r.fuelType,
+                                parseNum(r.fuelQty),
+                                Number(det.emFromKgN.toFixed(4)),
+                                Number(det.emFromKg.toFixed(4)),
+                                Number(det.fuelEm.toFixed(4)),
+                                Number(det.total.toFixed(4))
+                            ]);
+                        });
+                        aoa.push([]);
+                    };
+                    appendSideRows('baselineRows', '--- 1) ก่อนดำเนินกิจกรรม (Baseline) ---');
+                    appendSideRows('projectRows', '--- 2) ช่วงดำเนินกิจกรรม (Project) ---');
+                };
+                if (mode === 'general' || mode === 'both') appendCropSheetRows('general', 'พืชทั่วไป');
+                if (mode === 'rice' || mode === 'both') appendCropSheetRows('rice', 'ข้าวที่มีน้ำขัง');
+            } else if (act.specialType === 'multiTable') {
+                const d = normalizeMultiTable(state.data[act.id], act);
+                const sumAct = sum.byActivity.find(x => x.id === act.id);
+                act.tables.forEach((t, ti) => {
+                    if (!isMultiTableActive(d, t)) return;
+                    if (act.groups && (t.side === 'base' || !t.side)) {
+                        const g = act.groups.find(x => x.key === t.group);
+                        aoa.push([`=== ${g ? g.title : t.group} ===`]);
+                    }
+                    if (t.title) aoa.push([t.title]);
+                    if (t.side) {
+                        aoa.push(['#', ...t.columns.map(c => c.label), t.side === 'base' ? 'ปริมาณการปล่อยก๊าซเรือนกระจกกรณีฐาน (kgCO2eq)' : 'ปริมาณการปล่อยก๊าซเรือนกระจกจากการดำเนินโครงการ (kgCO2eq)']);
+                        let te = 0;
+                        (d.tables[t.key] || []).forEach((r, i) => {
+                            const res = t.calcRow(r);
+                            const em = t.side === 'base' ? res.baseline : res.project;
+                            te += em;
+                            aoa.push([i + 1, ...t.columns.map(c => c.type === 'auto' ? c.compute(r) : (c.type === 'number' ? parseNum(r[c.key]) : r[c.key])), Number(em.toFixed(4))]);
+                        });
+                        aoa.push(['รวม', ...t.columns.map(() => ''), Number(te.toFixed(4))]);
+                        aoa.push([]);
+                        if (t.side === 'proj' && act.groups) {
+                            const gt = sumAct?.mtTotals?.find(x => x.groupKey === t.group);
+                            if (gt) {
+                                aoa.push(['สรุป', 'Baseline (kgCO2eq)', Number(gt.baseline.toFixed(4)), 'Project (kgCO2eq)', Number(gt.project.toFixed(4)), 'Reduction (kgCO2eq)', Number(gt.reduction.toFixed(4))]);
+                                aoa.push([]);
+                            }
+                        }
+                        return;
+                    }
+                    if (t.columns.some(c => c.band)) {
+                        aoa.push(['', ...t.columns.map(c => c.band ? (act.bands?.[c.band]?.label || '') : ''), '', '', '']);
+                    }
+                    aoa.push(['ลำดับ', ...t.columns.map(c => c.label), 'ปริมาณการปล่อยก๊าซเรือนกระจกกรณีฐาน (kgCO2eq)', 'ปริมาณการปล่อยก๊าซเรือนกระจกจากการดำเนินโครงการ (kgCO2eq)', 'ปริมาณการลดการปล่อยก๊าซเรือนกระจก (kgCO2eq)']);
+                    let tb = 0, tp = 0, tr = 0;
+                    (d.tables[t.key] || []).forEach((r, i) => {
+                        const res = t.calcRow(r);
+                        tb += res.baseline; tp += res.project; tr += res.reduction;
+                        aoa.push([i + 1, ...t.columns.map(c => c.type === 'auto' ? c.compute(r) : (c.type === 'number' ? parseNum(r[c.key]) : r[c.key])), Number(res.baseline.toFixed(4)), Number(res.project.toFixed(4)), Number(res.reduction.toFixed(4))]);
+                    });
+                    aoa.push(['รวม', ...t.columns.map(() => ''), Number(tb.toFixed(4)), Number(tp.toFixed(4)), Number(tr.toFixed(4))]);
+                    aoa.push([]);
+                });
+            } else if (act.specialType === 'solarGroup') {
+                const d = state.data['3.6'];
+                act.subTypes.forEach(sub => {
+                    if (sub.hasMeterSplit) {
+                        const subStore = d.subs[sub.id] || { mode: 'both', meterRows: [], noMeterRows: [] };
+                        const mode = subStore.mode || 'both';
+                        if (mode === 'meter' || mode === 'both') {
+                            aoa.push([`${sub.title} — กรณีมีมิเตอร์`]);
+                            aoa.push(['#', ...sub.meterColumns.map(c => c.label), 'Baseline (kgCO2eq)', 'Project (kgCO2eq)', 'Reduction (kgCO2eq)']);
+                            (subStore.meterRows || []).forEach((r, i) => {
+                                const res = sub.calcMeterRow(r);
+                                aoa.push([
+                                    i + 1, ...sub.meterColumns.map(c => r[c.key]),
+                                    Number(res.baseline.toFixed(4)),
+                                    Number(res.project.toFixed(4)),
+                                    Number(res.reduction.toFixed(4))
+                                ]);
+                            });
+                            aoa.push([]);
+                        }
+                        if (mode === 'nometer' || mode === 'both') {
+                            aoa.push([`${sub.title} — กรณีไม่มีมิเตอร์`]);
+                            aoa.push(['#', ...sub.noMeterColumns.map(c => c.label), 'Baseline (kgCO2eq)', 'Project (kgCO2eq)', 'Reduction (kgCO2eq)']);
+                            (subStore.noMeterRows || []).forEach((r, i) => {
+                                const res = sub.calcNoMeterRow(r);
+                                aoa.push([
+                                    i + 1, ...sub.noMeterColumns.map(c => r[c.key]),
+                                    Number(res.baseline.toFixed(4)),
+                                    Number(res.project.toFixed(4)),
+                                    Number(res.reduction.toFixed(4))
+                                ]);
+                            });
+                            aoa.push([]);
+                        }
+                    } else {
+                        aoa.push([sub.title]);
+                        aoa.push(['#', ...sub.columns.map(c => c.label), 'Baseline (kgCO2eq)', 'Project (kgCO2eq)', 'Reduction (kgCO2eq)']);
+                        (d.subs[sub.id] || []).forEach((r, i) => {
+                            const res = sub.calcRow(r);
+                            aoa.push([
+                                i + 1, ...sub.columns.map(c => r[c.key]),
+                                Number(res.baseline.toFixed(4)),
+                                Number(res.project.toFixed(4)),
+                                Number(res.reduction.toFixed(4))
+                            ]);
+                        });
+                        if (sub.id === '3.6.5' && state.data['3.6.5_hpHelper']?.items) {
+                            const usedHp = state.data['3.6.5_hpHelper'].items.filter(it => parseNum(it.hp) > 0);
+                            if (usedHp.length > 0) {
+                                aoa.push([]);
+                                aoa.push(['กรณีกำลังไฟฟ้าของปั๊มสูบน้ำมีหน่วยเป็นแรงม้า (1 แรงม้า = 0.746 kW)']);
+                                aoa.push(['ลำดับ (แถว #)', 'กำลังไฟฟ้า (แรงม้า)', 'กำลังไฟฟ้า (กิโลวัตต์)']);
+                                let sumKw = 0;
+                                usedHp.forEach((it, idx) => {
+                                    const kw = parseNum(it.hp) * 0.746;
+                                    sumKw += kw;
+                                    aoa.push([parseInt(it.targetSeq, 10) || (idx + 1), parseNum(it.hp), Number(kw.toFixed(4))]);
+                                });
+                                aoa.push(['รวม', '', Number(sumKw.toFixed(4))]);
+                            }
+                        }
+                        aoa.push([]);
+                    }
+                });
+            } else {
+                aoa.push(['#', ...act.columns.map(c => c.label), 'Baseline (kgCO2eq)', 'Project (kgCO2eq)', 'Reduction (kgCO2eq)', 'ลดขยะ (กก.)']);
+                (state.data[act.id] || []).forEach((r, i) => {
+                    const res = act.calcRow(r);
+                    aoa.push([
+                        i + 1, ...act.columns.map(c => (act.id === '3.4' && c.key === 'comp' && r.acType !== 'Non-Inverter') ? '-' : r[c.key]),
+                        Number(res.baseline.toFixed(4)),
+                        Number(res.project.toFixed(4)),
+                        Number(res.reduction.toFixed(4)),
+                        Number(res.waste.toFixed(2))
+                    ]);
+                });
+
+                if (act.id === '3.1') {
+                    const actSum = sum.byActivity.find(x => x.id === '3.1');
+                    if (actSum?.sourceSplit) {
+                        aoa.push([]);
+                        aoa.push(['สรุปแยกตามแหล่งไฟฟ้า', '', '', '', 'Baseline (kgCO2eq)', 'Project (kgCO2eq)', 'Reduction (kgCO2eq)']);
+                        aoa.push(['', 'ระบบสายส่ง', '', '', Number(actSum.sourceSplit.grid.baseline.toFixed(4)), Number(actSum.sourceSplit.grid.project.toFixed(4)), Number(actSum.sourceSplit.grid.reduction.toFixed(4))]);
+                        aoa.push(['', 'ผู้ผลิตอื่น/Captive', '', '', Number(actSum.sourceSplit.captive.baseline.toFixed(4)), Number(actSum.sourceSplit.captive.project.toFixed(4)), Number(actSum.sourceSplit.captive.reduction.toFixed(4))]);
+                        aoa.push(['', 'รวมทั้งสิ้น (3.1)', '', '', Number(actSum.baseline.toFixed(4)), Number(actSum.project.toFixed(4)), Number(actSum.reduction.toFixed(4))]);
+                    }
+                }
+
+                if (act.id === '1.3' && state.data['1.3_elecHelper']?.devices) {
+                    const usedDevs = state.data['1.3_elecHelper'].devices.filter(d => d.name || parseNum(d.watt) > 0);
+                    if (usedDevs.length > 0) {
+                        aoa.push([]);
+                        aoa.push(['ปริมาณไฟฟ้าที่ใช้ในกระบวนการ (กรณีไม่ทราบหน่วยไฟฟ้าที่ใช้ทั้งหมดในกระบวนการ)']);
+                        aoa.push(['ลำดับ (แถว #)', 'รายการอุปกรณ์', 'กำลังไฟฟ้าของอุปกรณ์ (วัตต์)', 'จำนวนชั่วโมงที่เปิดใช้งาน (ชั่วโมง-วัน)', 'จำนวนวันที่เปิดใช้งาน (วัน)', 'พลังงานไฟฟ้าที่ใช้ (กิโลวัตต์-ชั่วโมง)']);
+                        let sumKwh = 0;
+                        usedDevs.forEach((d, idx) => {
+                            const kwh = (parseNum(d.watt) * parseNum(d.hours) * parseNum(d.days)) / 1000;
+                            sumKwh += kwh;
+                            aoa.push([parseInt(d.targetSeq, 10) || (idx + 1), d.name || '-', parseNum(d.watt), parseNum(d.hours), parseNum(d.days), Number(kwh.toFixed(4))]);
+                        });
+                        aoa.push(['รวม', '', '', '', '', Number(sumKwh.toFixed(4))]);
+                    }
+                }
+            }
+
+            return aoa;
+        }
+
+        // แปลงตารางข้อมูลที่กรอกเป็นข้อความอ่านง่าย สำหรับคอลัมน์ "ข้อมูลที่กรอก" ใน Google Sheets
+        function activityInputsText(act, sum) {
+            const fmt = v => (typeof v === 'number') ? String(Number(v.toFixed(4))) : String(v ?? '').trim();
+            const aoa = buildActivityAoa(act, sum).slice(1);
+            const out = [];
+            let header = null;
+            aoa.forEach(row => {
+                const cells = (row || []).map(fmt);
+                if (!cells.some(c => c !== '')) { header = null; return; }
+                const first = cells[0];
+                if (first === '#' || first.startsWith('ลำดับ')) { header = cells; return; }
+                if (header && cells.length > 1) {
+                    const parts = [];
+                    cells.forEach((c, i) => {
+                        if (i === 0 || c === '' || c === '-') return;
+                        parts.push(`${header[i] || ''} = ${c}`);
+                    });
+                    out.push(`แถว ${first}: ${parts.join(', ')}`);
+                } else {
+                    header = header && cells.length > 1 ? header : null;
+                    out.push(cells.filter(c => c !== '').join(' | '));
+                }
+            });
+            return out.join('\n').slice(0, 45000);
+        }
+
         async function exportToExcel() {
             if (typeof XLSX === 'undefined') {
                 showToast('ไม่พบไลบรารีส่งออก Excel กรุณาตรวจสอบอินเทอร์เน็ต', 'error');
@@ -4779,193 +4998,7 @@
             ACTIVITIES.forEach(act => {
                 if (!state.selected.has(act.id)) return;
                 const sheetName = `กิจกรรม_${act.id}`.slice(0, 31);
-                let aoa = [[act.title], []];
-
-                if (act.specialType === 'fertilizer') {
-                    const d = normalizeFertData(state.data['1.2'], act);
-                    const mode = d.mode || 'both';
-                    const appendCropSheetRows = (cropKey, cropLabel) => {
-                        aoa.push([`=== กรณีพื้นที่ปลูก${cropLabel} ===`]);
-                        const appendSideRows = (sideKey, sideTitle) => {
-                            aoa.push([sideTitle]);
-                            aoa.push([
-                                '#', 'ประเภทปุ๋ย/สารปรับปรุงดิน', 'สูตร/ชนิด',
-                                'ปริมาณ (กิโลกรัม)', 'N (%)', 'ปริมาณ N (กิโลกรัมไนโตรเจน)',
-                                'เชื้อเพลิง/ไฟฟ้า', 'ปริมาณเชื้อเพลิง',
-                                'ปล่อยจากหน่วยกิโลกรัมไนโตรเจน (kgCO2eq)', 'ปล่อยจากหน่วยกิโลกรัม (kgCO2eq)',
-                                'ปล่อยจากเชื้อเพลิง/ไฟฟ้า (kgCO2eq)', 'การปล่อยรวม (kgCO2eq)'
-                            ]);
-                            (d[cropKey][sideKey] || []).forEach((r, i) => {
-                                const det = act.calcFertRowDetail(r, cropLabel);
-                                aoa.push([
-                                    i + 1,
-                                    r.fertType,
-                                    r.formula || '-',
-                                    Number(det.qtyKg.toFixed(4)),
-                                    det.hasNitrogen ? parseNum(r.nPct) : '-',
-                                    det.hasNitrogen ? Number(det.nKg.toFixed(4)) : '-',
-                                    r.fuelType,
-                                    parseNum(r.fuelQty),
-                                    Number(det.emFromKgN.toFixed(4)),
-                                    Number(det.emFromKg.toFixed(4)),
-                                    Number(det.fuelEm.toFixed(4)),
-                                    Number(det.total.toFixed(4))
-                                ]);
-                            });
-                            aoa.push([]);
-                        };
-                        appendSideRows('baselineRows', '--- 1) ก่อนดำเนินกิจกรรม (Baseline) ---');
-                        appendSideRows('projectRows', '--- 2) ช่วงดำเนินกิจกรรม (Project) ---');
-                    };
-                    if (mode === 'general' || mode === 'both') appendCropSheetRows('general', 'พืชทั่วไป');
-                    if (mode === 'rice' || mode === 'both') appendCropSheetRows('rice', 'ข้าวที่มีน้ำขัง');
-                } else if (act.specialType === 'multiTable') {
-                    const d = normalizeMultiTable(state.data[act.id], act);
-                    const sumAct = sum.byActivity.find(x => x.id === act.id);
-                    act.tables.forEach((t, ti) => {
-                        if (!isMultiTableActive(d, t)) return;
-                        if (act.groups && (t.side === 'base' || !t.side)) {
-                            const g = act.groups.find(x => x.key === t.group);
-                            aoa.push([`=== ${g ? g.title : t.group} ===`]);
-                        }
-                        if (t.title) aoa.push([t.title]);
-                        if (t.side) {
-                            aoa.push(['#', ...t.columns.map(c => c.label), t.side === 'base' ? 'ปริมาณการปล่อยก๊าซเรือนกระจกกรณีฐาน (kgCO2eq)' : 'ปริมาณการปล่อยก๊าซเรือนกระจกจากการดำเนินโครงการ (kgCO2eq)']);
-                            let te = 0;
-                            (d.tables[t.key] || []).forEach((r, i) => {
-                                const res = t.calcRow(r);
-                                const em = t.side === 'base' ? res.baseline : res.project;
-                                te += em;
-                                aoa.push([i + 1, ...t.columns.map(c => c.type === 'auto' ? c.compute(r) : (c.type === 'number' ? parseNum(r[c.key]) : r[c.key])), Number(em.toFixed(4))]);
-                            });
-                            aoa.push(['รวม', ...t.columns.map(() => ''), Number(te.toFixed(4))]);
-                            aoa.push([]);
-                            if (t.side === 'proj' && act.groups) {
-                                const gt = sumAct?.mtTotals?.find(x => x.groupKey === t.group);
-                                if (gt) {
-                                    aoa.push(['สรุป', 'Baseline (kgCO2eq)', Number(gt.baseline.toFixed(4)), 'Project (kgCO2eq)', Number(gt.project.toFixed(4)), 'Reduction (kgCO2eq)', Number(gt.reduction.toFixed(4))]);
-                                    aoa.push([]);
-                                }
-                            }
-                            return;
-                        }
-                        if (t.columns.some(c => c.band)) {
-                            aoa.push(['', ...t.columns.map(c => c.band ? (act.bands?.[c.band]?.label || '') : ''), '', '', '']);
-                        }
-                        aoa.push(['ลำดับ', ...t.columns.map(c => c.label), 'ปริมาณการปล่อยก๊าซเรือนกระจกกรณีฐาน (kgCO2eq)', 'ปริมาณการปล่อยก๊าซเรือนกระจกจากการดำเนินโครงการ (kgCO2eq)', 'ปริมาณการลดการปล่อยก๊าซเรือนกระจก (kgCO2eq)']);
-                        let tb = 0, tp = 0, tr = 0;
-                        (d.tables[t.key] || []).forEach((r, i) => {
-                            const res = t.calcRow(r);
-                            tb += res.baseline; tp += res.project; tr += res.reduction;
-                            aoa.push([i + 1, ...t.columns.map(c => c.type === 'auto' ? c.compute(r) : (c.type === 'number' ? parseNum(r[c.key]) : r[c.key])), Number(res.baseline.toFixed(4)), Number(res.project.toFixed(4)), Number(res.reduction.toFixed(4))]);
-                        });
-                        aoa.push(['รวม', ...t.columns.map(() => ''), Number(tb.toFixed(4)), Number(tp.toFixed(4)), Number(tr.toFixed(4))]);
-                        aoa.push([]);
-                    });
-                } else if (act.specialType === 'solarGroup') {
-                    const d = state.data['3.6'];
-                    act.subTypes.forEach(sub => {
-                        if (sub.hasMeterSplit) {
-                            const subStore = d.subs[sub.id] || { mode: 'both', meterRows: [], noMeterRows: [] };
-                            const mode = subStore.mode || 'both';
-                            if (mode === 'meter' || mode === 'both') {
-                                aoa.push([`${sub.title} — กรณีมีมิเตอร์`]);
-                                aoa.push(['#', ...sub.meterColumns.map(c => c.label), 'Baseline (kgCO2eq)', 'Project (kgCO2eq)', 'Reduction (kgCO2eq)']);
-                                (subStore.meterRows || []).forEach((r, i) => {
-                                    const res = sub.calcMeterRow(r);
-                                    aoa.push([
-                                        i + 1, ...sub.meterColumns.map(c => r[c.key]),
-                                        Number(res.baseline.toFixed(4)),
-                                        Number(res.project.toFixed(4)),
-                                        Number(res.reduction.toFixed(4))
-                                    ]);
-                                });
-                                aoa.push([]);
-                            }
-                            if (mode === 'nometer' || mode === 'both') {
-                                aoa.push([`${sub.title} — กรณีไม่มีมิเตอร์`]);
-                                aoa.push(['#', ...sub.noMeterColumns.map(c => c.label), 'Baseline (kgCO2eq)', 'Project (kgCO2eq)', 'Reduction (kgCO2eq)']);
-                                (subStore.noMeterRows || []).forEach((r, i) => {
-                                    const res = sub.calcNoMeterRow(r);
-                                    aoa.push([
-                                        i + 1, ...sub.noMeterColumns.map(c => r[c.key]),
-                                        Number(res.baseline.toFixed(4)),
-                                        Number(res.project.toFixed(4)),
-                                        Number(res.reduction.toFixed(4))
-                                    ]);
-                                });
-                                aoa.push([]);
-                            }
-                        } else {
-                            aoa.push([sub.title]);
-                            aoa.push(['#', ...sub.columns.map(c => c.label), 'Baseline (kgCO2eq)', 'Project (kgCO2eq)', 'Reduction (kgCO2eq)']);
-                            (d.subs[sub.id] || []).forEach((r, i) => {
-                                const res = sub.calcRow(r);
-                                aoa.push([
-                                    i + 1, ...sub.columns.map(c => r[c.key]),
-                                    Number(res.baseline.toFixed(4)),
-                                    Number(res.project.toFixed(4)),
-                                    Number(res.reduction.toFixed(4))
-                                ]);
-                            });
-                            if (sub.id === '3.6.5' && state.data['3.6.5_hpHelper']?.items) {
-                                const usedHp = state.data['3.6.5_hpHelper'].items.filter(it => parseNum(it.hp) > 0);
-                                if (usedHp.length > 0) {
-                                    aoa.push([]);
-                                    aoa.push(['กรณีกำลังไฟฟ้าของปั๊มสูบน้ำมีหน่วยเป็นแรงม้า (1 แรงม้า = 0.746 kW)']);
-                                    aoa.push(['ลำดับ (แถว #)', 'กำลังไฟฟ้า (แรงม้า)', 'กำลังไฟฟ้า (กิโลวัตต์)']);
-                                    let sumKw = 0;
-                                    usedHp.forEach((it, idx) => {
-                                        const kw = parseNum(it.hp) * 0.746;
-                                        sumKw += kw;
-                                        aoa.push([parseInt(it.targetSeq, 10) || (idx + 1), parseNum(it.hp), Number(kw.toFixed(4))]);
-                                    });
-                                    aoa.push(['รวม', '', Number(sumKw.toFixed(4))]);
-                                }
-                            }
-                            aoa.push([]);
-                        }
-                    });
-                } else {
-                    aoa.push(['#', ...act.columns.map(c => c.label), 'Baseline (kgCO2eq)', 'Project (kgCO2eq)', 'Reduction (kgCO2eq)', 'ลดขยะ (กก.)']);
-                    (state.data[act.id] || []).forEach((r, i) => {
-                        const res = act.calcRow(r);
-                        aoa.push([
-                            i + 1, ...act.columns.map(c => (act.id === '3.4' && c.key === 'comp' && r.acType !== 'Non-Inverter') ? '-' : r[c.key]),
-                            Number(res.baseline.toFixed(4)),
-                            Number(res.project.toFixed(4)),
-                            Number(res.reduction.toFixed(4)),
-                            Number(res.waste.toFixed(2))
-                        ]);
-                    });
-
-                    if (act.id === '3.1') {
-                        const actSum = sum.byActivity.find(x => x.id === '3.1');
-                        if (actSum?.sourceSplit) {
-                            aoa.push([]);
-                            aoa.push(['สรุปแยกตามแหล่งไฟฟ้า', '', '', '', 'Baseline (kgCO2eq)', 'Project (kgCO2eq)', 'Reduction (kgCO2eq)']);
-                            aoa.push(['', 'ระบบสายส่ง', '', '', Number(actSum.sourceSplit.grid.baseline.toFixed(4)), Number(actSum.sourceSplit.grid.project.toFixed(4)), Number(actSum.sourceSplit.grid.reduction.toFixed(4))]);
-                            aoa.push(['', 'ผู้ผลิตอื่น/Captive', '', '', Number(actSum.sourceSplit.captive.baseline.toFixed(4)), Number(actSum.sourceSplit.captive.project.toFixed(4)), Number(actSum.sourceSplit.captive.reduction.toFixed(4))]);
-                            aoa.push(['', 'รวมทั้งสิ้น (3.1)', '', '', Number(actSum.baseline.toFixed(4)), Number(actSum.project.toFixed(4)), Number(actSum.reduction.toFixed(4))]);
-                        }
-                    }
-
-                    if (act.id === '1.3' && state.data['1.3_elecHelper']?.devices) {
-                        const usedDevs = state.data['1.3_elecHelper'].devices.filter(d => d.name || parseNum(d.watt) > 0);
-                        if (usedDevs.length > 0) {
-                            aoa.push([]);
-                            aoa.push(['ปริมาณไฟฟ้าที่ใช้ในกระบวนการ (กรณีไม่ทราบหน่วยไฟฟ้าที่ใช้ทั้งหมดในกระบวนการ)']);
-                            aoa.push(['ลำดับ (แถว #)', 'รายการอุปกรณ์', 'กำลังไฟฟ้าของอุปกรณ์ (วัตต์)', 'จำนวนชั่วโมงที่เปิดใช้งาน (ชั่วโมง-วัน)', 'จำนวนวันที่เปิดใช้งาน (วัน)', 'พลังงานไฟฟ้าที่ใช้ (กิโลวัตต์-ชั่วโมง)']);
-                            let sumKwh = 0;
-                            usedDevs.forEach((d, idx) => {
-                                const kwh = (parseNum(d.watt) * parseNum(d.hours) * parseNum(d.days)) / 1000;
-                                sumKwh += kwh;
-                                aoa.push([parseInt(d.targetSeq, 10) || (idx + 1), d.name || '-', parseNum(d.watt), parseNum(d.hours), parseNum(d.days), Number(kwh.toFixed(4))]);
-                            });
-                            aoa.push(['รวม', '', '', '', '', Number(sumKwh.toFixed(4))]);
-                        }
-                    }
-                }
+                const aoa = buildActivityAoa(act, sum);
 
                 const ws = XLSX.utils.aoa_to_sheet(aoa);
                 XLSX.utils.book_append_sheet(wb, ws, sheetName);
@@ -5601,7 +5634,8 @@
                     totalWaste: sum.totalWaste,
                     actCount: sum.byActivity.length,
                     byActivity: sum.byActivity.map(a => ({
-                        id: a.id, title: a.title, baseline: a.baseline, project: a.project, reduction: a.reduction, waste: a.waste
+                        id: a.id, title: a.title, baseline: a.baseline, project: a.project, reduction: a.reduction, waste: a.waste,
+                        inputs: (() => { try { const act = ACTIVITIES.find(x => x.id === a.id); return act ? activityInputsText(act, sum) : ''; } catch (e) { return ''; } })()
                     }))
                 }
             };
@@ -6043,8 +6077,9 @@ function doPost(e) {
     let shAct = ss.getSheetByName('รายละเอียดรายกิจกรรม');
     if (!shAct) {
       shAct = ss.insertSheet('รายละเอียดรายกิจกรรม');
-      shAct.appendRow(['RecordID', 'ชื่อสถานที่', 'บ้านเลขที่', 'หมู่บ้าน', 'รหัสกิจกรรม', 'ชื่อกิจกรรม', 'Baseline (kgCO2eq)', 'Project (kgCO2eq)', 'Reduction (kgCO2eq)', 'ลดขยะ (กก.)']);
+      shAct.appendRow(['RecordID', 'ชื่อสถานที่', 'บ้านเลขที่', 'หมู่บ้าน', 'รหัสกิจกรรม', 'ชื่อกิจกรรม', 'Baseline (kgCO2eq)', 'Project (kgCO2eq)', 'Reduction (kgCO2eq)', 'ลดขยะ (กก.)', 'ข้อมูลที่กรอก']);
     }
+    if (shAct.getRange(1, 11).getValue() === '') shAct.getRange(1, 11).setValue('ข้อมูลที่กรอก');
     const m = shAct.getLastRow() - 1;
     if (m > 0) {
       const aIds = shAct.getRange(2, 1, m, 1).getValues();
@@ -6053,7 +6088,7 @@ function doPost(e) {
       }
     }
     (rec.summary.byActivity || []).forEach(a => {
-      shAct.appendRow([rec.id, rec.meta.placeName, house, rec.meta.targetGroup, a.id, a.title, a.baseline, a.project, a.reduction, a.waste]);
+      shAct.appendRow([rec.id, rec.meta.placeName, house, rec.meta.targetGroup, a.id, a.title, a.baseline, a.project, a.reduction, a.waste, a.inputs || '']);
     });
 
     return jsonOut({ ok: true, id: rec.id });
