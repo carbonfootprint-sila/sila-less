@@ -134,7 +134,7 @@
                         </span>
                     </div>
                     <p class="text-xs text-slate-500 mt-0.5 truncate">
-                        ครบทั้ง 4 หมวด 18 กิจกรรม • อ้างอิง ฐานข้อมูลโครงการ Less ศิลาล่าสุด (มาตรฐาน อบก.)
+                        ครบทั้ง 4 หมวด 18 กิจกรรม • อ้างอิง มาตรฐาน อบก.
                     </p>
                 </div>
             </div>
@@ -228,7 +228,7 @@
                     <span class="step-num w-7 h-7 rounded-full flex items-center justify-center font-display font-bold text-xs shrink-0">4</span>
                     <div class="min-w-0">
                         <div class="font-display font-semibold text-xs sm:text-sm truncate">สรุปผล & ส่งออก</div>
-                        <div class="text-[11px] opacity-75 truncate">แดชบอร์ด, Excel & Sheets</div>
+                        <div class="text-[11px] opacity-75 truncate">แดชบอร์ด & Google Sheets</div>
                     </div>
                 </button>
             </div>
@@ -447,11 +447,6 @@
                             class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-display font-semibold text-xs sm:text-sm shadow-sm transition active:scale-95">
                             <i data-lucide="receipt" class="w-4 h-4"></i>
                             <span>ภาพใบเสร็จ (.PNG)</span>
-                        </button>
-                        <button type="button" onclick="exportToExcel()"
-                            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-display font-semibold text-xs sm:text-sm shadow-sm transition active:scale-95">
-                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-                            <span>ส่งออก Excel (.xlsx)</span>
                         </button>
                     </div>
                 </div>
@@ -710,7 +705,7 @@
     <!-- Footer -->
     <footer class="bg-white border-t border-slate-200 mt-8 no-print">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
-            <span>ระบบคำนวณและบันทึกข้อมูล โครงการ LESS เทศบาลเมืองศิลา • อ้างอิงสูตรมาตรฐาน อบก.</span>
+            <span>ระบบคำนวณและบันทึกข้อมูล โครงการ LESS เทศบาลเมืองศิลา • อ้างอิง มาตรฐาน อบก.</span>
             <span>รองรับการบันทึกในเครื่อง (LocalStorage) และเชื่อมต่อ Google Sheets</span>
         </div>
     </footer>
@@ -952,7 +947,7 @@
     <script>
         /**
          * ระบบคำนวณและบันทึกข้อมูล โครงการ LESS (อบก.) เทศบาลเมืองศิลา
-         * อ้างอิงสูตรจาก ฐานข้อมูลโครงการ Less ศิลาล่าสุด.xlsx ครบทั้ง 4 หมวด 18 กิจกรรม
+         * อ้างอิง มาตรฐาน อบก. ครบทั้ง 4 หมวด 18 กิจกรรม
          */
 
         // หากต้องการฝังลิงก์ Google Apps Script ถาวรก่อนแจกจ่ายไฟล์ให้แต่ละพื้นที่ ให้วาง URL ที่นี่:
@@ -1296,30 +1291,30 @@
                 title: '1.2 การใช้ปุ๋ยอย่างถูกวิธีในพื้นที่การเกษตร',
                 shortTitle: '1.2 การใช้ปุ๋ยเกษตร',
                 formulaDesc: `
-                    <p><strong>สูตรคำนวณตรงตามตารางสรุปในไฟล์ Excel ชีต 1.2 (ฐานข้อมูลโครงการ Less ศิลาล่าสุด):</strong></p>
+                    <p><strong>สูตรคำนวณอ้างอิง มาตรฐาน อบก.:</strong></p>
                     <div class="overflow-x-auto rounded-xl border border-slate-200 my-2">
                         <table class="w-full text-xs border-collapse">
                             <thead>
                                 <tr class="bg-pink-100/80 text-slate-900 font-display border-b border-slate-200">
                                     <th class="px-2.5 py-2 text-center w-12">ลำดับ</th>
-                                    <th class="px-3 py-2 text-left">รายการคำนวณใน Excel</th>
+                                    <th class="px-3 py-2 text-left">รายการคำนวณ</th>
                                     <th class="px-2.5 py-2 text-right">ค่าที่ใช้ในสูตร</th>
                                     <th class="px-3 py-2 text-left">หน่วย</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
                                 <tr><td class="px-2.5 py-1.5 text-center">1</td><td class="px-3 py-1.5">การปล่อยโดยตรง (ปุ๋ยเคมี, ปุ๋ยอินทรีย์, ปุ๋ยยูเรีย N) — <u>พืชทั่วไป</u></td><td class="px-2.5 py-1.5 text-right font-mono font-semibold">4.164</td><td class="px-3 py-1.5 text-teal-800">kgCO₂eq/kg ไนโตรเจน</td></tr>
-                                <tr><td class="px-2.5 py-1.5 text-center">2</td><td class="px-3 py-1.5">การปล่อยโดยตรง (ปุ๋ยเคมี, ปุ๋ยอินทรีย์, ปุ๋ยยูเรีย N) — <u>นาข้าวที่มีน้ำขัง</u> (ผูกสูตรตามตารางสีฟ้าใน Excel = 4.164)</td><td class="px-2.5 py-1.5 text-right font-mono font-semibold">4.164</td><td class="px-3 py-1.5 text-teal-800">kgCO₂eq/kg ไนโตรเจน</td></tr>
+                                <tr><td class="px-2.5 py-1.5 text-center">2</td><td class="px-3 py-1.5">การปล่อยโดยตรง (ปุ๋ยเคมี, ปุ๋ยอินทรีย์, ปุ๋ยยูเรีย N) — <u>นาข้าวที่มีน้ำขัง</u></td><td class="px-2.5 py-1.5 text-right font-mono font-semibold">4.164</td><td class="px-3 py-1.5 text-teal-800">kgCO₂eq/kg ไนโตรเจน</td></tr>
                                 <tr><td class="px-2.5 py-1.5 text-center">3</td><td class="px-3 py-1.5">การปล่อยโดยอ้อม (ระเหย + ชะล้าง) — <u>ปุ๋ยเคมี และ ปุ๋ยยูเรีย(N)</u></td><td class="px-2.5 py-1.5 text-right font-mono font-semibold">1.557</td><td class="px-3 py-1.5 text-teal-800">kgCO₂eq/kg ไนโตรเจน</td></tr>
                                 <tr><td class="px-2.5 py-1.5 text-center">4</td><td class="px-3 py-1.5">การปล่อยโดยอ้อม (ระเหย + ชะล้าง) — <u>ปุ๋ยอินทรีย์</u></td><td class="px-2.5 py-1.5 text-right font-mono font-semibold">1.974</td><td class="px-3 py-1.5 text-teal-800">kgCO₂eq/kg ไนโตรเจน</td></tr>
                                 <tr class="bg-amber-50/40"><td class="px-2.5 py-1.5 text-center">5</td><td class="px-3 py-1.5">การปล่อยจากการใส่ปุ๋ยยูเรีย (คิดจากน้ำหนักปุ๋ยยูเรียทั้งหมด)</td><td class="px-2.5 py-1.5 text-right font-mono font-semibold">0.733</td><td class="px-3 py-1.5 text-amber-900">kgCO₂eq/kg ยูเรีย</td></tr>
                                 <tr class="bg-amber-50/40"><td class="px-2.5 py-1.5 text-center">6</td><td class="px-3 py-1.5">การปล่อยจากการใส่ปูนขาว</td><td class="px-2.5 py-1.5 text-right font-mono font-semibold">0.440</td><td class="px-3 py-1.5 text-amber-900">kgCO₂eq/kg ปูนขาว</td></tr>
                                 <tr class="bg-amber-50/40"><td class="px-2.5 py-1.5 text-center">7</td><td class="px-3 py-1.5">การปล่อยจากการใส่โดโลไมต์</td><td class="px-2.5 py-1.5 text-right font-mono font-semibold">0.477</td><td class="px-3 py-1.5 text-amber-900">kgCO₂eq/kg โดโลไมต์</td></tr>
                                 <tr><td class="px-2.5 py-1.5 text-center">8</td><td class="px-3 py-1.5">น้ำมันดีเซล</td><td class="px-2.5 py-1.5 text-right font-mono">2.699</td><td class="px-3 py-1.5">kgCO₂eq/ลิตร</td></tr>
-                                <tr><td class="px-2.5 py-1.5 text-center">9</td><td class="px-3 py-1.5">น้ำมันเบนซิน (สูตรในตารางคำนวณ Excel = 2.182)</td><td class="px-2.5 py-1.5 text-right font-mono">2.182</td><td class="px-3 py-1.5">kgCO₂eq/ลิตร</td></tr>
+                                <tr><td class="px-2.5 py-1.5 text-center">9</td><td class="px-3 py-1.5">น้ำมันเบนซิน</td><td class="px-2.5 py-1.5 text-right font-mono">2.182</td><td class="px-3 py-1.5">kgCO₂eq/ลิตร</td></tr>
                                 <tr><td class="px-2.5 py-1.5 text-center">10</td><td class="px-3 py-1.5">น้ำมันไบโอดีเซล B20</td><td class="px-2.5 py-1.5 text-right font-mono">2.159</td><td class="px-3 py-1.5">kgCO₂eq/ลิตร</td></tr>
                                 <tr><td class="px-2.5 py-1.5 text-center">11</td><td class="px-3 py-1.5">น้ำมันไบโอดีเซล B100</td><td class="px-2.5 py-1.5 text-right font-mono">0.000</td><td class="px-3 py-1.5">kgCO₂eq/ลิตร</td></tr>
-                                <tr><td class="px-2.5 py-1.5 text-center">12</td><td class="px-3 py-1.5">ไฟฟ้าจากระบบสายส่ง (สูตรในตารางคำนวณ Excel = 0.4021)</td><td class="px-2.5 py-1.5 text-right font-mono">0.4021</td><td class="px-3 py-1.5">kgCO₂eq/kWh</td></tr>
+                                <tr><td class="px-2.5 py-1.5 text-center">12</td><td class="px-3 py-1.5">ไฟฟ้าจากระบบสายส่ง</td><td class="px-2.5 py-1.5 text-right font-mono">0.4021</td><td class="px-3 py-1.5">kgCO₂eq/kWh</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -1621,7 +1616,7 @@
                 title: '3.2 การลดการใช้เชื้อเพลิง',
                 shortTitle: '3.2 ลดใช้เชื้อเพลิง',
                 formulaDesc: `
-                    <p><strong>สูตรคำนวณตามไฟล์ แก้_3.2.xlsx:</strong> กรณีลดการใช้ ให้เลือกกรอกเป็นหน่วยปริมาณ หรือหน่วยพลังงาน อย่างใดอย่างหนึ่ง</p>
+                    <p><strong>สูตรคำนวณอ้างอิง มาตรฐาน อบก.:</strong> กรณีลดการใช้ ให้เลือกกรอกเป็นหน่วยปริมาณ หรือหน่วยพลังงาน อย่างใดอย่างหนึ่ง</p>
                     <ul class="list-disc pl-5 space-y-1.5">
                         <li><strong>ลดการใช้ (หน่วยปริมาณ):</strong>
                             <br><code>Baseline = ปริมาณเดิม × kgCO₂eq/หน่วย ของเชื้อเพลิงเดิม</code>
@@ -1946,7 +1941,7 @@
                 shortTitle: '4.1 ยานพาหนะไฟฟ้า EV',
                 cardNote: '• แบ่ง 2 กรณี: แทนที่รถเดิม และ รถใหม่ — กรอกกรณีฐานและการดำเนินโครงการในแถวเดียวกัน',
                 formulaDesc: `
-                    <p><strong>สูตรคำนวณตามไฟล์ แก้_4.1.xlsx</strong> (อ้างอิง T-VER-METH-TM-01 และ T-VER-METH-TM-04)</p>
+                    <p><strong>สูตรคำนวณอ้างอิง มาตรฐาน อบก.</strong> (T-VER-METH-TM-01 และ T-VER-METH-TM-04)</p>
                     <ul class="list-disc pl-5 space-y-1.5">
                         <li><strong>แทนที่รถเดิม:</strong> <code>Baseline = ระยะทาง (กม.) × ความสิ้นเปลือง (ลิตร/กม.) × NCV × EF ของเชื้อเพลิงรถเดิม</code></li>
                         <li><strong>รถใหม่:</strong> ใช้เชื้อเพลิงอ้างอิงและค่าความสิ้นเปลืองตามประเภทรถ (สนข. 2563) <code>Baseline = ระยะทาง × ความสิ้นเปลืองอ้างอิง × NCV × EF</code></li>
