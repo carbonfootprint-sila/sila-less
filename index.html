@@ -613,8 +613,8 @@
                 </div>
             </div>
 
-            <!-- Selected Village Focus -->
-            <div class="bg-white rounded-3xl shadow-sm border border-emerald-200 overflow-hidden print-block">
+            <!-- Selected Village Focus (admin only) -->
+            <div class="admin-only hidden bg-white rounded-3xl shadow-sm border border-emerald-200 overflow-hidden print-block">
                 <div class="grid grid-cols-1 md:grid-cols-[280px_minmax(0,1fr)]">
                     <div class="bg-gradient-to-br from-emerald-700 to-teal-900 text-white p-6 flex flex-col items-center justify-center text-center gap-3">
                         <div class="text-emerald-200 text-xs font-display">อัตราการเข้าร่วมของหมู่บ้าน</div>
@@ -675,6 +675,24 @@
                 <div class="border-t border-slate-100 pt-4">
                     <h4 class="font-display font-bold text-xs sm:text-sm text-slate-800 mb-2">แนวโน้มรายเดือนของ <span id="part-trend-name" class="text-emerald-800"></span> เทียบค่าเฉลี่ยทุกหมู่บ้าน</h4>
                     <div class="relative h-60"><canvas id="chartPartTrend"></canvas></div>
+                </div>
+            </div>
+
+            <!-- Fiscal-year chart per village (admin only) -->
+            <div class="admin-only hidden bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-indigo-200/80 print-block space-y-4">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h3 class="font-display font-bold text-sm sm:text-base text-slate-900">ก๊าซเรือนกระจกที่ลดได้ รายปีงบประมาณ แยกตามหมู่บ้าน (ม.1 – ม.28)</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">เฉพาะผู้ดูแลระบบ • ปีงบประมาณ = 1 ต.ค. – 30 ก.ย. • กดชื่อปีงบที่คำอธิบายใต้กราฟเพื่อซ่อน/แสดง</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 no-print">
+                        <label for="part-fy-select" class="sr-only">เลือกปีงบประมาณ</label>
+                        <select id="part-fy-select" onchange="renderPartFyChart()"
+                            class="px-3 py-2 rounded-xl border border-indigo-300 bg-white text-xs font-display font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+                    </div>
+                </div>
+                <div class="relative h-80"><canvas id="chartPartFy"></canvas>
+                    <div id="part-fy-empty" class="hidden absolute inset-0 flex items-center justify-center text-sm text-slate-400 text-center px-6">ยังไม่มีข้อมูลที่บันทึกไว้</div>
                 </div>
             </div>
 
@@ -2365,6 +2383,7 @@
             if (state.currentStep === 5) {
                 renderParticipation();
                 if (isAdmin && getSheetsUrl()) syncFromGoogleSheets(true).then(() => { if (state.currentStep === 5) renderParticipation(); });
+                else if (getSheetsUrl()) syncPublicStats().then(() => { if (state.currentStep === 5) renderParticipation(); });
             }
 
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -5109,6 +5128,7 @@
         let partDemo = false;
         let partUnit = 'sum';
         let chartPartMonthly = null;
+        let chartPartFy = null;
         let chartPartTrend = null;
         let partDemoCache = null;
 
@@ -5308,6 +5328,67 @@
                     scales: {
                         x: { grid: { display: false }, ticks: { font: { family: 'Prompt', size: 11 } } },
                         y: { beginAtZero: true, title: { display: true, text: unitLabel, font: { family: 'Prompt', size: 11 } }, ticks: { callback: fmtTick } }
+                    }
+                }
+            });
+            renderPartFyChart();
+        }
+
+        // กราฟแท่งรายปีงบประมาณ แยกตามหมู่บ้าน (เฉพาะผู้ดูแลระบบ)
+        function renderPartFyChart() {
+            if (typeof Chart === 'undefined' || !isAdmin) return;
+            const records = partRecords();
+            const cells = new Map(); // `${v}|${fy}` -> { kg, houses }
+            const fySet = new Set();
+            records.forEach(r => {
+                const v = r.meta?.targetGroup;
+                const fy = recFiscalYear(r);
+                if (!SILA_VILLAGES.includes(v) || !fy) return;
+                fySet.add(fy);
+                const key = `${v}|${fy}`;
+                if (!cells.has(key)) cells.set(key, { kg: 0, houses: new Set() });
+                const c = cells.get(key);
+                c.kg += Number(r.summary?.totalRed || 0);
+                const h = String(r.meta?.houseNo || '').trim();
+                if (h) c.houses.add(h);
+            });
+            const fys = [...fySet].sort((a, b) => a - b);
+            const sel = document.getElementById('part-fy-select');
+            const prev = sel.value;
+            sel.innerHTML = `<option value="__cmp">เปรียบเทียบทุกปีงบประมาณ</option>` +
+                [...fys].reverse().map(fy => `<option value="${fy}">ปีงบประมาณ ${fy}</option>`).join('');
+            sel.value = (prev && (prev === '__cmp' || fys.includes(Number(prev)))) ? prev : '__cmp';
+            const shown = sel.value === '__cmp' ? fys : [Number(sel.value)];
+            const unitLabel = partUnit === 'avg' ? 'kgCO₂eq ต่อหลัง' : 'kgCO₂eq';
+            const val = (v, fy) => {
+                const c = cells.get(`${v}|${fy}`);
+                if (!c) return 0;
+                return partUnit === 'avg' ? (c.houses.size ? c.kg / c.houses.size : 0) : c.kg;
+            };
+            document.getElementById('part-fy-empty').classList.toggle('hidden', fys.length > 0);
+            const palette = ['#4f46e5', '#059669', '#d97706', '#db2777', '#0891b2', '#7c3aed', '#65a30d', '#dc2626'];
+            if (chartPartFy) chartPartFy.destroy();
+            chartPartFy = new Chart(document.getElementById('chartPartFy'), {
+                type: 'bar',
+                data: {
+                    labels: SILA_VILLAGES.map(shortMoo),
+                    datasets: shown.map(fy => ({
+                        label: `ปีงบประมาณ ${fy}`,
+                        data: SILA_VILLAGES.map(v => val(v, fy)),
+                        backgroundColor: palette[fys.indexOf(fy) % palette.length],
+                        borderRadius: 3,
+                        maxBarThickness: 26
+                    }))
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: true, position: 'bottom', labels: { font: { family: 'Prompt', size: 11 }, boxWidth: 12, padding: 12 } },
+                        tooltip: { callbacks: { title: items => SILA_VILLAGES[items[0].dataIndex], label: ctx => `${ctx.dataset.label}: ${fmt(ctx.parsed.y)} ${unitLabel}` } }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { font: { family: 'Prompt', size: 10 }, autoSkip: false, maxRotation: 90, minRotation: 0 } },
+                        y: { beginAtZero: true, title: { display: true, text: unitLabel, font: { family: 'Prompt', size: 11 } }, ticks: { callback: v => Number(v).toLocaleString('th-TH', { maximumFractionDigits: 1 }) } }
                     }
                 }
             });
@@ -5743,6 +5824,19 @@
             modal.classList.remove('flex');
         }
 
+        // โหมดผู้บันทึก: ดึงสถิติรวม (ไม่มีข้อมูลส่วนตัว) จาก Google Sheets มาแสดงกราฟ
+        async function syncPublicStats() {
+            const url = getSheetsUrl();
+            if (!url || isAdmin) return;
+            try {
+                const res = await fetch(`${url}?action=stats`);
+                const json = await res.json();
+                if (!isAdmin && json && json.ok && Array.isArray(json.records)) {
+                    cloudRecords = json.records.map(r => ({ ...r, source: 'cloud', statsOnly: true }));
+                }
+            } catch (e) { /* ใช้ข้อมูลในเครื่องแทน */ }
+        }
+
         async function syncFromGoogleSheets(silent = false) {
             const url = getSheetsUrl();
             if (!url) {
@@ -6065,6 +6159,24 @@ function doGet(e) {
   const action = p.action || 'ping';
   if (action === 'ping') {
     return jsonOut({ ok: true, message: 'Connected to Sila LESS Google Sheets' });
+  }
+  if (action === 'stats') {
+    // ข้อมูลสถิติสำหรับโหมดผู้บันทึก (ไม่ต้องใช้รหัส): ส่งเฉพาะหมู่บ้าน เดือน/ปี และยอดลด
+    // บ้านเลขที่ถูกแปลงเป็นรหัสที่ย้อนกลับไม่ได้ ใช้แค่นับจำนวนบ้านไม่ซ้ำ ไม่มีชื่อผู้บันทึก/เลขโฉนด/พิกัด
+    const shS = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('สรุปภาพรวมรายพื้นที่');
+    if (!shS || shS.getLastRow() < 2) return jsonOut({ ok: true, records: [] });
+    const rowsS = shS.getRange(2, 1, shS.getLastRow() - 1, 11).getValues();
+    const salt = PropertiesService.getScriptProperties().getProperty('ADMIN_KEY') || 'sila';
+    const stats = rowsS.map(r => {
+      const raw = salt + '|' + String(r[2]) + '|' + String(r[4]).trim();
+      const hash = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw, Utilities.Charset.UTF_8)).slice(0, 16);
+      return {
+        id: r[0],
+        meta: { targetGroup: r[2], houseNo: String(r[4]).trim() ? 'h_' + hash : '', reportMonth: String(r[6] || ''), reportYearBE: String(r[7] || '').replace(/^พ\\.ศ\\.\\s*/, '') },
+        summary: { totalRed: Number(r[8]) || 0, totalWaste: Number(r[9]) || 0, actCount: Number(r[10]) || 0 }
+      };
+    });
+    return jsonOut({ ok: true, records: stats });
   }
   if (!PropertiesService.getScriptProperties().getProperty('ADMIN_KEY')) {
     return jsonOut({ ok: false, error: 'no_admin_key' });
