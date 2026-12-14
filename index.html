@@ -586,7 +586,7 @@
                         <p class="text-sm text-slate-500 mt-1">นับบ้านเลขที่ที่ไม่ซ้ำกันจากข้อมูลที่บันทึกแล้ว เทียบกับจำนวนบ้านทั้งหมดของหมู่บ้านนั้น (ตำบลศิลา 28 หมู่)</p>
                     </div>
                     <div class="flex flex-wrap items-end gap-2 no-print">
-                        <div>
+                        <div class="admin-only hidden">
                             <label for="part-village" class="block text-[11px] font-display font-semibold text-slate-600 mb-1">หมู่บ้านที่ต้องการดู</label>
                             <select id="part-village" onchange="renderParticipation()"
                                 class="px-3 py-2 rounded-xl border border-emerald-400 bg-white text-xs font-display font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
@@ -657,7 +657,7 @@
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <h3 class="font-display font-bold text-sm sm:text-base text-slate-900">ก๊าซเรือนกระจกที่ลดได้ ทุกหมู่บ้าน (ม.1 – ม.28) • <span id="part-chart-month-label" class="text-emerald-800"></span></h3>
-                        <p class="text-xs text-slate-500 mt-0.5">แท่งสีเข้มคือหมู่บ้านที่เลือกดูอยู่ • กดแท่งเพื่อดูรายละเอียดหมู่นั้น</p>
+                        <p class="text-xs text-slate-500 mt-0.5">แสดงครบทุกหมู่บ้านในตำบลศิลา • ชี้ที่แท่งเพื่อดูตัวเลข</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 no-print">
                         <label for="part-chart-month" class="sr-only">เลือกเดือนของกราฟ</label>
@@ -673,7 +673,7 @@
                     <div id="part-chart-empty" class="hidden absolute inset-0 flex items-center justify-center text-sm text-slate-400 text-center px-6">ยังไม่มีข้อมูลที่บันทึกไว้ — บันทึกข้อมูลในขั้นตอนที่ 4 ก่อน</div>
                 </div>
                 <div class="border-t border-slate-100 pt-4">
-                    <h4 class="font-display font-bold text-xs sm:text-sm text-slate-800 mb-2">แนวโน้มรายเดือนของ <span id="part-trend-name" class="text-emerald-800"></span> เทียบค่าเฉลี่ยทุกหมู่บ้าน</h4>
+                    <h4 class="font-display font-bold text-xs sm:text-sm text-slate-800 mb-2">แนวโน้มรายเดือน <span class="text-emerald-800">รวมทุกหมู่บ้าน</span> เทียบค่าเฉลี่ยต่อหมู่บ้าน</h4>
                     <div class="relative h-60"><canvas id="chartPartTrend"></canvas></div>
                 </div>
             </div>
@@ -5217,7 +5217,8 @@
                 : 'ยังไม่ได้ระบุจำนวนบ้านทั้งหมดของหมู่นี้';
             const list = [...r.houses].sort((a, b) => a.localeCompare(b, 'th', { numeric: true }));
             document.getElementById('part-focus-houses').textContent = list.length ? list.join(', ') : 'ยังไม่มีบ้านที่กรอกข้อมูล';
-            document.getElementById('part-trend-name').textContent = r.village;
+            const trendName = document.getElementById('part-trend-name');
+            if (trendName) trendName.textContent = r.village;
         }
 
         function renderPartCharts(village) {
@@ -5284,8 +5285,8 @@
                     datasets: [{
                         label: chartMonth === '__all' ? 'รวมทุกเดือน' : chartMonth,
                         data: SILA_VILLAGES.map(barVal),
-                        backgroundColor: SILA_VILLAGES.map(v => v === village ? '#047857' : '#6ee7b7'),
-                        hoverBackgroundColor: SILA_VILLAGES.map(v => v === village ? '#065f46' : '#34d399'),
+                        backgroundColor: '#10b981',
+                        hoverBackgroundColor: '#047857',
                         borderRadius: 4,
                         maxBarThickness: 30
                     }]
@@ -5300,7 +5301,6 @@
                         x: { grid: { display: false }, ticks: { font: { family: 'Prompt', size: 10 }, autoSkip: false, maxRotation: 90, minRotation: 0 } },
                         y: { beginAtZero: true, title: { display: true, text: unitLabel, font: { family: 'Prompt', size: 11 } }, ticks: { callback: fmtTick } }
                     },
-                    onClick: (evt, els) => { if (els.length) selectPartVillage(SILA_VILLAGES[els[0].index]); }
                 }
             });
 
@@ -5314,8 +5314,12 @@
                 data: {
                     labels: months,
                     datasets: [
-                        { label: village, data: months.map(m => val(village, m)), borderColor: '#047857', backgroundColor: 'rgba(4,120,87,.12)', fill: true, tension: .3, pointRadius: 4, borderWidth: 2.5 },
-                        { label: 'ค่าเฉลี่ยหมู่บ้านที่มีข้อมูล', data: avgLine, borderColor: '#94a3b8', borderDash: [6, 5], pointRadius: 3, tension: .3, borderWidth: 2, fill: false }
+                        { label: 'รวมทุกหมู่บ้าน', data: months.map(m => {
+                            let kg = 0; const hs = new Set();
+                            SILA_VILLAGES.forEach(v => { const c = cells.get(`${v}|${m}`); if (c) { kg += c.kg; c.houses.forEach(h => hs.add(v + '|' + h)); } });
+                            return partUnit === 'avg' ? (hs.size ? kg / hs.size : 0) : kg;
+                        }), borderColor: '#047857', backgroundColor: 'rgba(4,120,87,.12)', fill: true, tension: .3, pointRadius: 4, borderWidth: 2.5 },
+                        { label: 'ค่าเฉลี่ยต่อหมู่บ้านที่มีข้อมูล', data: avgLine, borderColor: '#94a3b8', borderDash: [6, 5], pointRadius: 3, tension: .3, borderWidth: 2, fill: false }
                     ]
                 },
                 options: {
