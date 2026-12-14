@@ -5256,9 +5256,9 @@
             // ช่องเลือกเดือนของกราฟ (ค่าเริ่มต้น = เดือนล่าสุดที่มีข้อมูล)
             const mSel = document.getElementById('part-chart-month');
             const prevMonth = mSel.value;
-            mSel.innerHTML = [...months].reverse().map(m => `<option value="${escHtml(m)}">${escHtml(m)}</option>`).join('') +
-                `<option value="__all">รวมทุกเดือน</option>`;
-            mSel.value = (prevMonth && (prevMonth === '__all' || months.includes(prevMonth))) ? prevMonth : (months.length ? months[months.length - 1] : '__all');
+            mSel.innerHTML = `<option value="__all">รวมทุกเดือน</option>` +
+                [...months].reverse().map(m => `<option value="${escHtml(m)}">${escHtml(m)}</option>`).join('');
+            mSel.value = (prevMonth && (prevMonth === '__all' || months.includes(prevMonth))) ? prevMonth : '__all';
             const chartMonth = mSel.value;
             document.getElementById('part-chart-month-label').textContent = chartMonth === '__all' ? 'รวมทุกเดือน' : chartMonth;
             const barVal = v => chartMonth === '__all' ? valAll(v) : val(v, chartMonth);
