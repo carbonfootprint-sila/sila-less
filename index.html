@@ -736,7 +736,6 @@
                                 <th class="px-4 py-3 text-right min-w-[130px]">บ้านทั้งหมด (หลัง)</th>
                                 <th class="px-4 py-3 min-w-[200px]">สัดส่วนการเข้าร่วม</th>
                                 <th class="px-4 py-3 text-right min-w-[120px]">ลดก๊าซ (kgCO₂eq)</th>
-                                <th class="px-4 py-3 min-w-[180px]">บ้านเลขที่ที่กรอกแล้ว</th>
                             </tr>
                         </thead>
                         <tbody id="part-table-body" class="divide-y divide-slate-100"></tbody>
@@ -5489,7 +5488,6 @@
                             </div>
                         </td>
                         <td class="px-4 py-2.5 text-right font-mono text-xs ${r.kg ? 'text-emerald-800' : ''}">${r.count ? fmt(r.kg) : '-'}</td>
-                        <td class="px-4 py-2.5 text-xs">${housesHtml}</td>
                     </tr>`;
             }).join('');
 
@@ -5500,7 +5498,6 @@
                     <td class="px-4 py-3 text-right font-mono text-slate-700">${totalAll ? totalAll.toLocaleString('th-TH') : '-'}</td>
                     <td class="px-4 py-3 font-mono text-slate-800">${totalAll ? ((housesInTotal / totalAll) * 100).toFixed(1) + '%' : '-'}</td>
                     <td class="px-4 py-3 text-right font-mono text-emerald-900">${fmt(kgAll)}</td>
-                    <td></td>
                 </tr>`;
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
@@ -5509,8 +5506,8 @@
             const { rows, period } = computeParticipation();
             const lines = [
                 `สรุปการเข้าร่วมกรอกข้อมูล โครงการ LESS เทศบาลเมืองศิลา — ${period === 'all' ? 'ทุกช่วงเวลา' : period}`,
-                ['หมู่บ้าน', 'บ้านที่เข้าร่วม (หลัง)', 'บ้านทั้งหมด (หลัง)', 'สัดส่วน (%)', 'ลดก๊าซ (kgCO2eq)', 'บ้านเลขที่'].join('\t'),
-                ...rows.map(r => [r.village, r.count, r.total || '', r.pct === null ? '' : r.pct.toFixed(1), r.kg.toFixed(2), [...r.houses].join(', ')].join('\t'))
+                ['หมู่บ้าน', 'บ้านที่เข้าร่วม (หลัง)', 'บ้านทั้งหมด (หลัง)', 'สัดส่วน (%)', 'ลดก๊าซ (kgCO2eq)'].join('\t'),
+                ...rows.map(r => [r.village, r.count, r.total || '', r.pct === null ? '' : r.pct.toFixed(1), r.kg.toFixed(2)].join('\t'))
             ];
             try {
                 await navigator.clipboard.writeText(lines.join('\n'));
@@ -5570,9 +5567,12 @@
                 sessionStorage.setItem(STORAGE_KEY_ADMIN_SESSION, 'true');
                 if (key) sessionStorage.setItem(STORAGE_KEY_ADMIN_KEY, key);
             } catch (e) {}
+            // ล้างสถิติแบบย่อของโหมดผู้บันทึก แล้วดึงข้อมูลเต็มของผู้ดูแล
+            cloudRecords = cloudRecords.filter(r => !r.statsOnly);
             updateRoleUI();
             closeAdminLoginModal();
             showToast(msg || 'เข้าสู่โหมดผู้ดูแลระบบ (Admin) เรียบร้อยแล้ว');
+            if (getSheetsUrl()) syncFromGoogleSheets(true).then(() => { if (state.currentStep === 5) renderParticipation(); });
         }
 
         async function submitAdminLogin() {
