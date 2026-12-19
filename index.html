@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ระบบคำนวณและบันทึกข้อมูล โครงการ LESS เทศบาลเมืองศิลา</title>
-    <meta name="claude:search" content="เครื่องคำนวณการลดก๊าซเรือนกระจกแบบ 4 ขั้นตอน สำหรับโครงการ LESS ครอบคลุม 4 หมวด 18 กิจกรรม ผู้ใช้เลือกหมู่บ้าน กรอกบ้านเลขที่ เลือกกิจกรรม แล้วกรอกตัวเลขเพื่อคำนวณ kgCO2e แบบเรียลไทม์ หน้าสรุปมีการ์ด KPI กราฟโดนัทแยกหมวด ตารางสรุป และใบเสร็จรักษ์โลก กรอกกิจกรรมอื่นๆ เพิ่มเองได้ มีเมนูด้านซ้ายแยกหน้ากรอกข้อมูลกับหน้าสรุปผลการเข้าร่วมรายหมู่บ้านที่นับบ้านที่กรอกข้อมูลแล้วเทียบกับบ้านทั้งหมดพร้อมแถบสัดส่วน โทนสีเขียวมรกต คล้ายแบบฟอร์มคาร์บอนเครดิตชุมชน">
+    <meta name="claude:search" content="เครื่องคำนวณการลดก๊าซเรือนกระจกแบบ 4 ขั้นตอน สำหรับโครงการ LESS ครอบคลุม 4 หมวด 18 กิจกรรม ผู้ใช้เลือกหมู่บ้าน กรอกบ้านเลขที่ เลือกกิจกรรม แล้วกรอกตัวเลขเพื่อคำนวณ kgCO2eq แบบเรียลไทม์ หน้าสรุปมีการ์ด KPI กราฟโดนัทแยกหมวด ตารางสรุป และใบเสร็จรักษ์โลก กรอกกิจกรรมอื่นๆ เพิ่มเองได้ มีเมนูด้านซ้ายแยกหน้ากรอกข้อมูลกับหน้าสรุปผลการเข้าร่วมรายหมู่บ้านที่นับบ้านที่กรอกข้อมูลแล้วเทียบกับบ้านทั้งหมดพร้อมแถบสัดส่วน โทนสีเขียวมรกต คล้ายแบบฟอร์มคาร์บอนเครดิตชุมชน">
 
     <!-- Google Fonts: Prompt & Sarabun -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -146,7 +146,7 @@
                     <div>
                         <span class="text-slate-500">ลดก๊าซ:</span>
                         <strong class="font-display text-emerald-800 ml-1" id="hdr-total-kg">0.00</strong>
-                        <span class="text-slate-500">kgCO₂e</span>
+                        <span class="text-slate-500">kgCO₂eq</span>
                     </div>
                     <span class="text-emerald-300">|</span>
                     <div>
@@ -414,8 +414,8 @@
                     <div class="text-xs text-emerald-200 font-display">ยอดลดก๊าซเรือนกระจกสะสมปัจจุบัน (เรียลไทม์)</div>
                     <div class="flex items-baseline gap-2 mt-0.5">
                         <span id="step3-total-kg" class="font-display text-2xl sm:text-3xl font-bold">0.00</span>
-                        <span class="text-xs sm:text-sm text-emerald-100">kgCO₂e</span>
-                        <span class="text-xs text-emerald-300">(<span id="step3-total-t">0.0000</span> tCO₂e)</span>
+                        <span class="text-xs sm:text-sm text-emerald-100">kgCO₂eq</span>
+                        <span class="text-xs text-emerald-300">(<span id="step3-total-t">0.0000</span> tCO₂eq)</span>
                     </div>
                 </div>
                 <div class="flex items-center gap-4">
@@ -1273,7 +1273,7 @@
                         <li><strong>กลุ่มปาล์ม:</strong> WT = 6.666 + 12.826×√H×ln(H), ราก 41%, C 41.3%</li>
                         <li><strong>เถาวัลย์ / ไผ่:</strong> ใช้สมการอ้างอิงเฉพาะตามชนิด ราก 27%, C 47%</li>
                     </ul>
-                    <p><code>kgCO₂e = มวลชีวภาพรวม × (C%/100) × (44/12)</code></p>
+                    <p><code>kgCO₂eq = มวลชีวภาพรวม × (C%/100) × (44/12)</code></p>
                     <p class="text-rose-700"><strong>เกณฑ์ขั้นต่ำ:</strong> นับเฉพาะต้นที่สูงตั้งแต่ 1.3 ม. ขึ้นไป และมีเส้นรอบวง GBH ตั้งแต่ 15 ซม. ขึ้นไป ต้นที่ไม่ถึงเกณฑ์จะคิดเป็น 0</p>`,
                 columns: [
                     { key: 'name', label: 'ชื่อพรรณไม้', type: 'text', default: '', width: 'min-w-[140px]', placeholder: 'เช่น ยางนา, ประดู่' },
@@ -5647,7 +5647,7 @@
                 ['รายงานสรุปรวมทุกพื้นที่ โครงการ LESS เทศบาลเมืองศิลา (สำหรับผู้ดูแลระบบ)'],
                 ['จำนวนพื้นที่ทั้งหมด', all.length],
                 [],
-                ['หมู่บ้าน (หมู่ที่)', 'บ้านเลขที่', 'เลขโฉนด', 'พิกัด', 'ชื่อสถานที่เพิ่มเติม', 'ผู้บันทึก', 'เดือน', 'ปี พ.ศ.', 'ปีงบประมาณ', 'จำนวนกิจกรรม', 'ลดก๊าซ (kgCO2e)', 'ลดก๊าซ (tCO2e)', 'ลดขยะ (กก.)', 'แหล่งข้อมูล']
+                ['หมู่บ้าน (หมู่ที่)', 'บ้านเลขที่', 'เลขโฉนด', 'พิกัด', 'ชื่อสถานที่เพิ่มเติม', 'ผู้บันทึก', 'เดือน', 'ปี พ.ศ.', 'ปีงบประมาณ', 'จำนวนกิจกรรม', 'ลดก๊าซ (kgCO2eq)', 'ลดก๊าซ (tCO2eq)', 'ลดขยะ (กก.)', 'แหล่งข้อมูล']
             ];
             let sumKg = 0, sumWaste = 0;
             all.forEach(r => {
@@ -5692,7 +5692,7 @@
                 o.houses.add(`${r.meta?.targetGroup}|${r.meta?.houseNo}`);
             });
             const fyOrder = [...new Set([...pm.values()].map(o => o.f))].sort((a, b) => a - b);
-            const pRows = [['สรุปรายปีงบประมาณและรายเดือน โครงการ LESS เทศบาลเมืองศิลา'], [], ['ปีงบประมาณ', 'เดือน', 'จำนวนรายการ', 'จำนวนบ้าน (หลัง)', 'ลดก๊าซ (kgCO2e)']];
+            const pRows = [['สรุปรายปีงบประมาณและรายเดือน โครงการ LESS เทศบาลเมืองศิลา'], [], ['ปีงบประมาณ', 'เดือน', 'จำนวนรายการ', 'จำนวนบ้าน (หลัง)', 'ลดก๊าซ (kgCO2eq)']];
             fyOrder.forEach(f => {
                 let n = 0, kg = 0; const hs = new Set();
                 fyMonthKeys(f).forEach(k => {
@@ -6437,7 +6437,7 @@ function jsonOut(obj) {
             const metaExtraH = (villageLines.length - 1) * 28 + (houseLines.length - 1) * 28 + (recorderLines.length - 1) * 28;
             const itemsCount = Math.max(1, receiptItems.length);
             const itemsHeight = itemsCount * 48 + 20;
-            const H = 650 + metaExtraH + itemsHeight + 240;
+            const H = 710 + metaExtraH + itemsHeight + 240;
 
             const canvas = document.createElement('canvas');
             const dpr = 2;
@@ -6579,7 +6579,7 @@ function jsonOut(obj) {
             ctx.font = '700 16px Prompt, Sarabun, sans-serif';
             ctx.fillText('รายการกิจกรรมที่ดำเนินการ', padX, y);
             ctx.textAlign = 'right';
-            ctx.fillText('ลดก๊าซ (kgCO₂e)', W - padX, y);
+            ctx.fillText('ลดก๊าซ (kgCO₂eq)', W - padX, y);
 
             y += 14;
             ctx.beginPath();
@@ -6631,9 +6631,9 @@ function jsonOut(obj) {
             y += 6;
             drawDashedLine(y);
 
-            // 6. Grand Total Highlight Box
+            // 6. Grand Total Highlight Box — ต้นไม้เด่นที่สุด, ก๊าซเรือนกระจกรองลงมา
             y += 22;
-            const boxH = 154;
+            const boxH = 214;
             ctx.fillStyle = '#ecfdf5';
             ctx.strokeStyle = '#6ee7b7';
             ctx.lineWidth = 2;
@@ -6642,39 +6642,53 @@ function jsonOut(obj) {
             ctx.fill();
             ctx.stroke();
 
+            // 6.1 เทียบเท่าปลูกต้นไม้ใหญ่ (เด่นที่สุด)
+            const treesEq = Math.max(0, Math.round(sum.totalRed / 9.5));
             ctx.textAlign = 'left';
             ctx.fillStyle = '#065f46';
-            ctx.font = '700 18px Prompt, Sarabun, sans-serif';
-            ctx.fillText('ลดก๊าซเรือนกระจกรวมทั้งสิ้น', padX + 22, y + 40);
+            ctx.font = '700 20px Prompt, Sarabun, sans-serif';
+            ctx.fillText('เทียบเท่าปลูกต้นไม้ใหญ่', padX + 22, y + 46);
+            ctx.fillStyle = '#64748b';
+            ctx.font = '500 13px Prompt, Sarabun, sans-serif';
+            ctx.fillText('(ต้นไม้ 1 ต้นดูดซับเฉลี่ย 9.5 kgCO₂eq/ปี)', padX + 22, y + 70);
 
             ctx.textAlign = 'right';
             ctx.fillStyle = '#047857';
-            ctx.font = '700 30px Prompt, Sarabun, sans-serif';
-            ctx.fillText(`${fmt(sum.totalRed)} kgCO₂eq`, W - padX - 22, y + 42);
-
-            ctx.font = '500 15px Prompt, Sarabun, sans-serif';
-            ctx.fillStyle = '#059669';
-            ctx.fillText(`(${fmt(sum.totalRed / 1000, 4)} tCO₂eq)`, W - padX - 22, y + 66);
+            ctx.font = '700 18px Prompt, Sarabun, sans-serif';
+            const unitW = ctx.measureText('ต้น/ปี').width;
+            ctx.fillText('ต้น/ปี', W - padX - 22, y + 62);
+            ctx.font = '800 44px Prompt, Sarabun, sans-serif';
+            ctx.fillText(treesEq.toLocaleString('th-TH'), W - padX - 22 - unitW - 10, y + 62);
 
             ctx.beginPath();
-            ctx.moveTo(padX + 20, y + 84);
-            ctx.lineTo(W - padX - 20, y + 84);
+            ctx.moveTo(padX + 20, y + 92);
+            ctx.lineTo(W - padX - 20, y + 92);
             ctx.strokeStyle = '#a7f3d0';
             ctx.lineWidth = 1.5;
             ctx.stroke();
 
-            const treesEq = Math.max(0, Math.round(sum.totalRed / 9.5));
+            // 6.2 ลดก๊าซเรือนกระจกรวมทั้งสิ้น (รองลงมา)
             ctx.textAlign = 'left';
-            ctx.fillStyle = '#0f766e';
+            ctx.fillStyle = '#065f46';
             ctx.font = '600 16px Prompt, Sarabun, sans-serif';
-            ctx.fillText(`ปริมาณขยะที่ลดได้: ${fmt(sum.totalWaste)} กก.`, padX + 22, y + 114);
-            ctx.fillText(`เทียบเท่าปลูกต้นไม้ใหญ่: ${treesEq.toLocaleString('th-TH')} ต้น/ปี`, padX + 22, y + 140);
+            ctx.fillText('ลดก๊าซเรือนกระจกรวมทั้งสิ้น', padX + 22, y + 128);
 
             ctx.textAlign = 'right';
-            ctx.fillStyle = '#64748b';
+            ctx.fillStyle = '#047857';
+            ctx.font = '700 24px Prompt, Sarabun, sans-serif';
+            ctx.fillText(`${fmt(sum.totalRed)} kgCO₂eq`, W - padX - 22, y + 130);
+            ctx.font = '500 13px Prompt, Sarabun, sans-serif';
+            ctx.fillStyle = '#059669';
+            ctx.fillText(`(${fmt(sum.totalRed / 1000, 4)} tCO₂eq)`, W - padX - 22, y + 151);
+
+            // 6.3 รายละเอียดเล็ก
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#0f766e';
             ctx.font = '500 14px Prompt, Sarabun, sans-serif';
-            ctx.fillText(`รวม ${sum.byActivity.length} กิจกรรม`, W - padX - 22, y + 114);
-            ctx.fillText('(9.5 kgCO₂e/ต้น/ปี)', W - padX - 22, y + 140);
+            ctx.fillText(`ปริมาณขยะที่ลดได้: ${fmt(sum.totalWaste)} กก.`, padX + 22, y + 190);
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#64748b';
+            ctx.fillText(`รวม ${sum.byActivity.length} กิจกรรม`, W - padX - 22, y + 190);
 
             // 7. Footer Thank-you
             y += boxH + 38;
