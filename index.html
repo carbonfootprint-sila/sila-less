@@ -2187,7 +2187,7 @@
                             { key: 'F', band: 'proj', label: 'ไฟฟ้าจากสายส่งที่ใช้ในการชาร์จทั้งหมด (kWh)', type: 'number', default: 0, width: 'min-w-[150px]', step: '1' },
                             { key: 'G', band: 'proj', label: 'ไฟฟ้าจากพลังงานทดแทนที่ใช้ในการชาร์จทั้งหมด (kWh)', type: 'number', default: 0, width: 'min-w-[160px]', step: '1' },
                             { key: 'H', band: 'proj', label: 'ชนิดเชื้อเพลิงที่ใช้', type: 'select', options: EV41_FUELS, default: 'น้ำมันเบนซิน (ลิตร)', width: 'min-w-[165px]' },
-                            { key: 'I', band: 'proj', label: 'ปริมาณเชื้อเพลิงที่ใช้ (ลิตร/กก.)', type: 'number', default: 0, width: 'min-w-[130px]', step: '0.01' }
+                            { key: 'I', band: 'proj', label: 'ปริมาณเชื้อเพลิงที่ใช้ (ลิตร, กก.)', type: 'number', default: 0, width: 'min-w-[130px]', step: '0.01' }
                         ],
                         calcRow(r) {
                             const baseline = parseNum(r.B) * parseNum(r.E) * (EV41_BASE[ev41FuelKey(r.D)] ?? 0);
@@ -2207,7 +2207,7 @@
                             { key: 'F', band: 'proj', label: 'ไฟฟ้าจากสายส่งที่ใช้ในการชาร์จทั้งหมด (kWh)', type: 'number', default: 0, width: 'min-w-[150px]', step: '1' },
                             { key: 'G', band: 'proj', label: 'ไฟฟ้าจากพลังงานทดแทนที่ใช้ในการชาร์จทั้งหมด (kWh)', type: 'number', default: 0, width: 'min-w-[160px]', step: '1' },
                             { key: 'H', band: 'proj', label: 'ชนิดเชื้อเพลิงที่ใช้', type: 'select', options: EV41_FUELS, default: 'น้ำมันเบนซิน (ลิตร)', width: 'min-w-[165px]' },
-                            { key: 'I', band: 'proj', label: 'ปริมาณเชื้อเพลิงที่ใช้ (ลิตร/กก.)', type: 'number', default: 0, width: 'min-w-[130px]', step: '0.01' }
+                            { key: 'I', band: 'proj', label: 'ปริมาณเชื้อเพลิงที่ใช้ (ลิตร, กก.)', type: 'number', default: 0, width: 'min-w-[130px]', step: '0.01' }
                         ],
                         calcRow(r) {
                             const v = EV41_NEW_VEHICLES[r.C];
@@ -3167,12 +3167,16 @@
 
             const renderCropBlock = (cropKey, cropTypeLabel, headerTitle, headerBadgeCls, summaryBgCls) => `
                 <div class="rounded-2xl border border-slate-200/90 bg-slate-50/40 p-3.5 sm:p-4 space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5">
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl font-display font-bold text-xs ${headerBadgeCls}">
+                    <div class="flex flex-wrap items-start gap-3 border-b border-slate-200/80 pb-2.5">
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl font-display font-bold text-xs ${headerBadgeCls} shrink-0">
                             ${headerTitle}
                         </span>
-                        <span class="text-[11px] font-display text-slate-500">
-                        </span>
+                        ${cropKey === 'general' ? `
+                        <div class="flex-1 min-w-[260px] rounded-xl border border-red-300 bg-red-50/70 px-3 py-2 text-xs leading-relaxed text-slate-800">
+                            <div class="font-display font-bold text-red-600">*หมายเหตุ* สำหรับพืชยืนต้น</div>
+                            <div><span class="font-semibold">ก่อนดำเนินกิจกรรม :</span> ให้กรอกปริมาณการใช้ปุ๋ย เชื้อเพลิง และไฟฟ้าทั้งหมด <span class="font-bold">= 0</span></div>
+                            <div><span class="font-semibold">ช่วงดำเนินกิจกรรม :</span> ให้กรอกปริมาณ<span class="font-bold">การใช้ปุ๋ยตามจริง</span>ที่เกิดในช่วงเวลาที่ขอรับรอง, ให้กรอกปริมาณเชื้อเพลิง และไฟฟ้าทั้งหมด <span class="font-bold">= 0</span></div>
+                        </div>` : ''}
                     </div>
                     ${renderSideTable(cropKey, cropTypeLabel, 'baselineRows', '1) ก่อนดำเนินกิจกรรม (Baseline)', 'bg-slate-200 text-slate-800')}
                     ${renderSideTable(cropKey, cropTypeLabel, 'projectRows', '2) ช่วงดำเนินกิจกรรม (Project)', 'bg-emerald-100 text-emerald-900')}
