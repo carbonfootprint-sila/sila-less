@@ -108,6 +108,9 @@
                 <button type="button" id="drawer-summary" onclick="showPage('summary')" class="drawer-item">
                     <i data-lucide="bar-chart-3" class="w-5 h-5 shrink-0 text-green-700"></i><span>ฐานข้อมูลและสถิติภาพรวม</span>
                 </button>
+                <button type="button" id="drawer-eval" onclick="showPage('eval')" class="drawer-item admin-only hidden">
+                    <i data-lucide="clipboard-check" class="w-5 h-5 shrink-0 text-green-700"></i><span>ผลประเมินเว็บไซต์ <span class="text-[11px] text-indigo-600">(ผู้ดูแล)</span></span>
+                </button>
             </nav>
         </div>
     </aside>
@@ -746,6 +749,83 @@
             <p class="text-xs text-slate-500">* บ้านเลขที่เดียวกันที่บันทึกหลายเดือนนับเป็น 1 หลัง • ข้อมูลมาจากประวัติที่บันทึกในเบราว์เซอร์นี้ และจาก Google Sheets ถ้าดึงข้อมูลไว้แล้ว</p>
             </div>
         </section>
+
+        <!-- ==================== PAGE: EVALUATION RESULTS (admin only) ==================== -->
+        <section id="step-6" class="step-section hidden fade-in space-y-6">
+            <div class="bg-white rounded-3xl p-5 sm:p-7 shadow-sm border border-slate-200/80 flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-display font-semibold bg-indigo-50 text-indigo-800 mb-2.5">ผลประเมินเว็บไซต์ (เฉพาะผู้ดูแลระบบ)</span>
+                    <h2 class="font-display font-bold text-xl sm:text-2xl text-slate-900">ผลการประเมินความพึงพอใจต่อการใช้งานเว็บไซต์</h2>
+                    <p class="text-sm text-slate-500 mt-1">จากแบบประเมินที่ผู้บันทึกตอบก่อนส่งข้อมูลครั้งแรก • มาตราส่วน 5 ระดับ</p>
+                </div>
+                <div class="flex flex-wrap gap-2 no-print">
+                    <button type="button" onclick="loadEvaluationResults()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-display font-semibold">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>ดึงข้อมูลล่าสุด</button>
+                    <button type="button" onclick="copyEvalTable()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-display font-semibold">
+                        <i data-lucide="copy" class="w-4 h-4"></i>คัดลอกตาราง</button>
+                </div>
+            </div>
+
+            <div id="eval-status" class="hidden bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl px-4 py-3 text-sm"></div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-gradient-to-br from-indigo-700 to-indigo-900 text-white rounded-3xl p-5 shadow-sm">
+                    <div class="text-xs text-indigo-200">จำนวนผู้ประเมิน</div>
+                    <div class="font-display font-bold text-3xl mt-1"><span id="eval-kpi-n">0</span> <span class="text-sm font-medium text-indigo-200">คน</span></div>
+                </div>
+                <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
+                    <div class="text-xs text-slate-500">ค่าเฉลี่ยรวม (x̄)</div>
+                    <div class="font-display font-bold text-3xl mt-1 text-slate-900" id="eval-kpi-mean">-</div>
+                </div>
+                <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
+                    <div class="text-xs text-slate-500">ส่วนเบี่ยงเบนมาตรฐาน (S.D.)</div>
+                    <div class="font-display font-bold text-3xl mt-1 text-slate-900" id="eval-kpi-sd">-</div>
+                </div>
+                <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
+                    <div class="text-xs text-slate-500">ระดับความพึงพอใจโดยรวม</div>
+                    <div class="font-display font-bold text-2xl mt-1 text-emerald-700" id="eval-kpi-level">-</div>
+                </div>
+            </div>
+
+            <div class="grid lg:grid-cols-5 gap-6">
+                <div class="lg:col-span-2 bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+                    <h3 class="font-display font-bold text-sm sm:text-base text-slate-900">ค่าเฉลี่ยแยกตามด้าน</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">ชี้ที่แท่งเพื่อดู x̄ และ S.D.</p>
+                    <div class="relative h-72 mt-3"><canvas id="chartEvalSection"></canvas></div>
+                </div>
+                <div class="lg:col-span-3 bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+                    <h3 class="font-display font-bold text-sm sm:text-base text-slate-900">ค่าเฉลี่ยรายข้อ</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">สีแท่งแยกตามด้าน</p>
+                    <div class="relative h-96 mt-3"><canvas id="chartEvalItems"></canvas></div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <div class="px-5 sm:px-6 py-4 border-b border-slate-100">
+                    <h3 class="font-display font-bold text-sm sm:text-base text-slate-900">ตารางสรุปผลการประเมิน</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">เกณฑ์แปลผล: 4.51–5.00 มากที่สุด • 3.51–4.50 มาก • 2.51–3.50 ปานกลาง • 1.51–2.50 น้อย • 1.00–1.50 น้อยที่สุด</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-slate-50 text-xs font-display text-slate-600">
+                            <tr><th class="px-4 py-3 text-left">รายการประเมิน</th><th class="px-4 py-3 text-right">x̄</th><th class="px-4 py-3 text-right">S.D.</th><th class="px-4 py-3 text-left">ระดับ</th></tr>
+                        </thead>
+                        <tbody id="eval-table-body" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="grid lg:grid-cols-2 gap-6">
+                <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+                    <h3 class="font-display font-bold text-sm sm:text-base text-slate-900">ส่วนหรือกิจกรรมที่กรอกยาก / ไม่เข้าใจ</h3>
+                    <ul id="eval-hard-list" class="mt-3 space-y-2 text-sm"></ul>
+                </div>
+                <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+                    <h3 class="font-display font-bold text-sm sm:text-base text-slate-900">ข้อเสนอแนะเพิ่มเติม</h3>
+                    <ul id="eval-suggest-list" class="mt-3 space-y-2 text-sm"></ul>
+                </div>
+            </div>
+        </section>
     </main>
 
     <!-- Footer -->
@@ -974,6 +1054,42 @@
                     <span>ดาวน์โหลดภาพใบเสร็จ (.PNG)</span>
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: WEBSITE EVALUATION (once per recorder) ==================== -->
+    <div id="eval-modal" class="fixed inset-0 z-50 hidden items-start sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto no-print" role="dialog" aria-modal="true" aria-labelledby="eval-title">
+        <div class="bg-white rounded-3xl max-w-2xl w-full shadow-2xl my-4 overflow-hidden">
+            <div class="px-5 sm:px-6 py-4 bg-gradient-to-r from-emerald-700 to-teal-700 text-white">
+                <h3 id="eval-title" class="font-display font-bold text-base sm:text-lg">แบบประเมินความพึงพอใจต่อการใช้งานเว็บไซต์</h3>
+                <p class="text-xs text-emerald-100 mt-1 leading-relaxed">ก่อนส่งข้อมูลครั้งแรก ขอความร่วมมือประเมินเว็บไซต์ (ประเมินครั้งเดียวต่อผู้บันทึก ใช้เวลาประมาณ 1–2 นาที)</p>
+            </div>
+            <form id="eval-form" class="px-5 sm:px-6 py-5 space-y-5" onsubmit="submitEvaluation(event)">
+                <div class="grid sm:grid-cols-2 gap-3 text-xs">
+                    <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"><span class="text-slate-500">ผู้ประเมิน (ผู้บันทึกข้อมูล):</span> <span id="eval-name" class="font-display font-semibold text-slate-900"></span></div>
+                    <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"><span class="text-slate-500">หมู่บ้าน:</span> <span id="eval-village" class="font-display font-semibold text-slate-900"></span></div>
+                </div>
+                <div class="text-[11px] text-slate-600 flex flex-wrap gap-x-3 gap-y-1">
+                    <span class="font-semibold">ระดับคะแนน:</span>
+                    <span>5 = มากที่สุด</span><span>4 = มาก</span><span>3 = ปานกลาง</span><span>2 = น้อย</span><span>1 = น้อยที่สุด</span>
+                </div>
+                <div id="eval-questions" class="space-y-4"></div>
+                <div>
+                    <label for="eval-hard" class="block font-display text-sm font-semibold text-slate-800 mb-1.5">ส่วนหรือกิจกรรมที่กรอกยาก / ไม่เข้าใจ (ถ้ามี)</label>
+                    <textarea id="eval-hard" rows="2" maxlength="1000" placeholder="เช่น ข้อ 3.2 ไม่เข้าใจหน่วยพลังงาน"
+                        class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                </div>
+                <div>
+                    <label for="eval-suggest" class="block font-display text-sm font-semibold text-slate-800 mb-1.5">ข้อเสนอแนะเพิ่มเติม (ถ้ามี)</label>
+                    <textarea id="eval-suggest" rows="2" maxlength="1000"
+                        class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                </div>
+                <p id="eval-error" class="hidden text-xs text-rose-600 font-medium">กรุณาให้คะแนนให้ครบทุกข้อ</p>
+                <div class="flex flex-wrap justify-end gap-2 pt-1 border-t border-slate-100">
+                    <button type="button" onclick="closeEvalModal()" class="mt-3 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-display text-xs font-semibold">ยกเลิก (ยังไม่ส่งข้อมูล)</button>
+                    <button type="submit" id="eval-submit" class="mt-3 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-display text-xs sm:text-sm font-semibold shadow-sm">ส่งแบบประเมิน แล้วบันทึกข้อมูล</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -2376,12 +2492,13 @@
                 setTimeout(() => document.getElementById('meta-recorder')?.focus(), 50);
                 return;
             }
-            state.currentStep = Math.max(1, Math.min(5, stepNum));
+            if (stepNum === 6 && !isAdmin) stepNum = 5;
+            state.currentStep = Math.max(1, Math.min(6, stepNum));
             if (state.currentStep <= 4) lastEntryStep = state.currentStep;
-            document.getElementById('step-nav')?.classList.toggle('hidden', state.currentStep === 5);
+            document.getElementById('step-nav')?.classList.toggle('hidden', state.currentStep >= 5);
             updateDrawerActive();
 
-            for (let i = 1; i <= 5; i++) {
+            for (let i = 1; i <= 6; i++) {
                 const sec = document.getElementById(`step-${i}`);
                 if (sec) sec.classList.toggle('hidden', i !== state.currentStep);
 
@@ -2401,6 +2518,7 @@
             if (state.currentStep === 2) renderActivitySelector();
             if (state.currentStep === 3) renderDynamicForms();
             if (state.currentStep === 4) renderSummaryDashboard();
+            if (state.currentStep === 6) loadEvaluationResults();
             if (state.currentStep === 5) {
                 renderParticipation();
                 if (isAdmin && getSheetsUrl()) syncFromGoogleSheets(true).then(() => { if (state.currentStep === 5) renderParticipation(); });
@@ -2416,10 +2534,12 @@
 
         function updateDrawerActive() {
             const onSummary = state.currentStep === 5;
-            [['drawer-entry', !onSummary], ['drawer-summary', onSummary]].forEach(([id, on]) => {
+            const onEval = state.currentStep === 6;
+            [['drawer-entry', !onSummary && !onEval], ['drawer-summary', onSummary], ['drawer-eval', onEval]].forEach(([id, on]) => {
                 const el = document.getElementById(id);
                 if (!el) return;
-                el.className = `drawer-item w-full flex items-center gap-3 pl-4 pr-3 py-3 rounded-xl text-left font-display text-[14.5px] font-medium text-slate-800 transition border-l-4 ${on ? 'bg-emerald-100/70 border-green-600' : 'border-transparent hover:bg-white/60'}`;
+                const extra = id === 'drawer-eval' ? (isAdmin ? ' admin-only' : ' admin-only hidden') : '';
+                el.className = `drawer-item${extra} w-full flex items-center gap-3 pl-4 pr-3 py-3 rounded-xl text-left font-display text-[14.5px] font-medium text-slate-800 transition border-l-4 ${on ? 'bg-emerald-100/70 border-green-600' : 'border-transparent hover:bg-white/60'}`;
                 el.setAttribute('aria-current', on ? 'page' : 'false');
             });
         }
@@ -2442,8 +2562,9 @@
         function showPage(page) {
             closePageDrawer();
             if (page === 'summary') goStep(5);
+            else if (page === 'eval') goStep(6);
             else goStep(lastEntryStep || 1);
-            try { history.replaceState(null, '', page === 'summary' ? '#summary' : '#entry'); } catch (e) {}
+            try { history.replaceState(null, '', page === 'summary' ? '#summary' : page === 'eval' ? '#evaluation' : '#entry'); } catch (e) {}
         }
 
         document.addEventListener('keydown', e => { if (e.key === 'Escape') closePageDrawer(); });
@@ -5635,6 +5756,7 @@
             try { sessionStorage.removeItem(STORAGE_KEY_ADMIN_SESSION); sessionStorage.removeItem(STORAGE_KEY_ADMIN_KEY); } catch (e) {}
             cloudRecords = [];
             updateRoleUI();
+            if (state.currentStep === 6) goStep(5);
             closeHistoryModal();
             closeSheetsModal();
             showToast('ออกจากโหมดผู้ดูแลระบบ กลับสู่โหมดผู้บันทึกข้อมูลแล้ว', 'info');
@@ -5760,6 +5882,275 @@
             }
         }
 
+        // ==================== แบบประเมินเว็บไซต์ (ครั้งเดียวต่อผู้บันทึก) ====================
+        const STORAGE_KEY_EVALUATED = 'sila_less_evaluated_v1';
+        const EVAL_SECTIONS = [
+            { title: 'ด้านความง่ายในการใช้งาน', items: [
+                'หน้าเว็บไซต์ใช้งานง่าย ไม่ซับซ้อน',
+                'ขั้นตอนการกรอกข้อมูลชัดเจน ทำตามได้ง่าย',
+                'ชื่อกิจกรรมและคำอธิบายเข้าใจง่าย',
+                'ระยะเวลาที่ใช้ในการกรอกข้อมูลเหมาะสม',
+                'ใช้งานบนโทรศัพท์มือถือได้สะดวก'
+            ]},
+            { title: 'ด้านการออกแบบและการแสดงผล', items: [
+                'ตัวอักษร สี และการจัดวางอ่านง่าย สบายตา',
+                'ผลสรุป กราฟ และใบเสร็จเข้าใจง่าย'
+            ]},
+            { title: 'ด้านประโยชน์ที่ได้รับ', items: [
+                'ช่วยให้เข้าใจกิจกรรมการลดก๊าซเรือนกระจกมากขึ้น',
+                'ช่วยให้เห็นผลการลดก๊าซเรือนกระจกของครัวเรือน/ชุมชน',
+                'ความพึงพอใจโดยรวมต่อเว็บไซต์'
+            ]}
+        ];
+        const EVAL_ITEMS = EVAL_SECTIONS.flatMap(sec => sec.items);
+        let evalAfterSubmit = null;
+
+        function evalNameKey(name) { return String(name || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+        function getEvaluatedNames() {
+            try { return JSON.parse(localStorage.getItem(STORAGE_KEY_EVALUATED) || '[]'); } catch (e) { return []; }
+        }
+        function hasEvaluated(name) { return getEvaluatedNames().includes(evalNameKey(name)); }
+        function markEvaluated(name) {
+            const list = getEvaluatedNames();
+            const k = evalNameKey(name);
+            if (!list.includes(k)) list.push(k);
+            try { localStorage.setItem(STORAGE_KEY_EVALUATED, JSON.stringify(list)); } catch (e) {}
+        }
+
+        function renderEvalQuestions() {
+            let n = 0;
+            document.getElementById('eval-questions').innerHTML = EVAL_SECTIONS.map(sec => `
+                <fieldset class="space-y-2">
+                    <legend class="font-display font-bold text-sm text-emerald-800 mb-1">${sec.title}</legend>
+                    ${sec.items.map(q => {
+                        n++;
+                        const i = n;
+                        return `
+                        <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50/60" data-eval-q="${i}">
+                            <div class="text-xs sm:text-sm text-slate-800 font-medium mb-2">${i}. ${q}</div>
+                            <div class="grid grid-cols-5 gap-1.5">
+                                ${[5, 4, 3, 2, 1].map(v => `
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="evalq${i}" value="${v}" class="peer sr-only" onchange="document.querySelector('[data-eval-q=&quot;${i}&quot;]').classList.remove('!border-rose-400')">
+                                        <span class="block text-center py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-display font-semibold text-slate-700 peer-checked:bg-emerald-600 peer-checked:border-emerald-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-400 transition">${v}</span>
+                                    </label>`).join('')}
+                            </div>
+                        </div>`;
+                    }).join('')}
+                </fieldset>`).join('');
+        }
+
+        function openEvalModal(onDone) {
+            evalAfterSubmit = onDone;
+            renderEvalQuestions();
+            document.getElementById('eval-form').reset();
+            document.getElementById('eval-error').classList.add('hidden');
+            document.getElementById('eval-name').textContent = state.meta.recorder || '-';
+            document.getElementById('eval-village').textContent = state.meta.targetGroup || '-';
+            const m = document.getElementById('eval-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+            m.scrollTop = 0;
+        }
+
+        function closeEvalModal() {
+            const m = document.getElementById('eval-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+            evalAfterSubmit = null;
+        }
+
+        async function submitEvaluation(ev) {
+            ev.preventDefault();
+            const scores = EVAL_ITEMS.map((_, idx) => {
+                const c = document.querySelector(`input[name="evalq${idx + 1}"]:checked`);
+                return c ? Number(c.value) : null;
+            });
+            const missing = scores.map((v, i) => v === null ? i + 1 : null).filter(Boolean);
+            document.querySelectorAll('[data-eval-q]').forEach(el => el.classList.toggle('!border-rose-400', missing.includes(Number(el.dataset.evalQ))));
+            if (missing.length) {
+                document.getElementById('eval-error').classList.remove('hidden');
+                document.querySelector(`[data-eval-q="${missing[0]}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
+            const payload = {
+                type: 'evaluation',
+                savedAt: new Date().toISOString(),
+                recorder: state.meta.recorder || '',
+                village: state.meta.targetGroup || '',
+                questions: EVAL_ITEMS,
+                scores,
+                average: scores.reduce((a, b) => a + b, 0) / scores.length,
+                hard: document.getElementById('eval-hard').value.trim(),
+                suggestion: document.getElementById('eval-suggest').value.trim()
+            };
+            const btn = document.getElementById('eval-submit');
+            btn.disabled = true;
+            try {
+                await fetch(getSheetsUrl(), { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+                markEvaluated(state.meta.recorder);
+                const next = evalAfterSubmit;
+                closeEvalModal();
+                showToast('ขอบคุณสำหรับการประเมิน กำลังบันทึกข้อมูล...');
+                if (typeof next === 'function') next();
+            } catch (e) {
+                showToast('ส่งแบบประเมินไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // ==================== หน้าผลประเมินเว็บไซต์ (ผู้ดูแลระบบ) ====================
+        let evalRows = [];
+        let evalQuestionLabels = [];
+        let chartEvalSection = null;
+        let chartEvalItems = null;
+        const EVAL_SECTION_COLORS = ['#059669', '#4f46e5', '#d97706', '#64748b'];
+
+        function evalLevel(m) {
+            if (m === null || isNaN(m)) return '-';
+            if (m >= 4.51) return 'มากที่สุด';
+            if (m >= 3.51) return 'มาก';
+            if (m >= 2.51) return 'ปานกลาง';
+            if (m >= 1.51) return 'น้อย';
+            return 'น้อยที่สุด';
+        }
+        function meanSd(arr) {
+            const a = arr.filter(v => typeof v === 'number' && !isNaN(v));
+            if (!a.length) return { mean: null, sd: null, n: 0 };
+            const mean = a.reduce((x, y) => x + y, 0) / a.length;
+            const sd = a.length > 1 ? Math.sqrt(a.reduce((x, y) => x + (y - mean) ** 2, 0) / (a.length - 1)) : 0;
+            return { mean, sd, n: a.length };
+        }
+        const f2 = v => (v === null || isNaN(v)) ? '-' : Number(v).toFixed(2);
+
+        function evalSectionsForCount(qCount) {
+            // ใช้ด้านตามแบบประเมินปัจจุบัน ถ้าจำนวนข้อไม่ตรงให้รวมเป็นด้านเดียว
+            if (qCount === EVAL_ITEMS.length) {
+                let start = 0;
+                return EVAL_SECTIONS.map(sec => { const idx = sec.items.map((_, i) => start + i); start += sec.items.length; return { title: sec.title, idx }; });
+            }
+            return [{ title: 'ภาพรวม', idx: Array.from({ length: qCount }, (_, i) => i) }];
+        }
+
+        async function loadEvaluationResults() {
+            const status = document.getElementById('eval-status');
+            const url = getSheetsUrl();
+            if (!isAdmin) return;
+            if (!url) { status.textContent = 'ยังไม่ได้ตั้งค่า URL ของ Google Apps Script'; status.classList.remove('hidden'); return; }
+            status.textContent = 'กำลังดึงผลประเมินจาก Google Sheets...';
+            status.classList.remove('hidden');
+            try {
+                const res = await fetch(`${url}?action=evaluations&key=${encodeURIComponent(getAdminKey())}`);
+                const json = await res.json();
+                if (!json || json.ok !== true) throw new Error((json && json.error) || 'fail');
+                const header = json.header || [];
+                const qCount = Math.max(0, header.length - 6);
+                evalQuestionLabels = header.slice(3, 3 + qCount).map(h => String(h).replace(/^\d+\.\s*/, ''));
+                evalRows = (json.rows || []).map(r => ({
+                    time: r[0], name: r[1], village: r[2],
+                    scores: r.slice(3, 3 + qCount).map(v => v === '' ? null : Number(v)),
+                    hard: r[3 + qCount + 1] || '', suggestion: r[3 + qCount + 2] || ''
+                }));
+                status.classList.add('hidden');
+                renderEvaluationResults();
+            } catch (e) {
+                status.textContent = 'ดึงผลประเมินไม่สำเร็จ: กรุณาอัปเดตโค้ด Apps Script เป็นเวอร์ชันล่าสุด หรือเข้าสู่ระบบผู้ดูแลใหม่';
+                status.classList.remove('hidden');
+                evalRows = []; evalQuestionLabels = [];
+                renderEvaluationResults();
+            }
+        }
+
+        function computeEvalStats() {
+            const qCount = evalQuestionLabels.length;
+            const sections = evalSectionsForCount(qCount);
+            const items = evalQuestionLabels.map((label, i) => ({ label, ...meanSd(evalRows.map(r => r.scores[i])) }));
+            const secStats = sections.map(sec => ({
+                title: sec.title, idx: sec.idx,
+                ...meanSd(evalRows.map(r => { const m = meanSd(sec.idx.map(i => r.scores[i])); return m.mean; }))
+            }));
+            const overall = meanSd(evalRows.map(r => meanSd(r.scores).mean));
+            return { sections: secStats, items, overall };
+        }
+
+        function renderEvaluationResults() {
+            const st = computeEvalStats();
+            const esc = v => escHtml(String(v ?? ''));
+            document.getElementById('eval-kpi-n').textContent = evalRows.length.toLocaleString('th-TH');
+            document.getElementById('eval-kpi-mean').textContent = f2(st.overall.mean);
+            document.getElementById('eval-kpi-sd').textContent = f2(st.overall.sd);
+            document.getElementById('eval-kpi-level').textContent = evalLevel(st.overall.mean);
+
+            const secColorOf = i => { const k = st.sections.findIndex(sec => sec.idx.includes(i)); return EVAL_SECTION_COLORS[k % EVAL_SECTION_COLORS.length]; };
+
+            // table
+            const rowsHtml = [];
+            st.sections.forEach((sec, k) => {
+                rowsHtml.push(`<tr class="bg-slate-50/80 font-display font-semibold"><td class="px-4 py-2.5" style="color:${EVAL_SECTION_COLORS[k % 4]}">${esc(sec.title)}</td><td class="px-4 py-2.5 text-right font-mono">${f2(sec.mean)}</td><td class="px-4 py-2.5 text-right font-mono">${f2(sec.sd)}</td><td class="px-4 py-2.5">${evalLevel(sec.mean)}</td></tr>`);
+                sec.idx.forEach(i => {
+                    const it = st.items[i];
+                    rowsHtml.push(`<tr><td class="px-4 py-2.5 pl-8 text-slate-700">${i + 1}. ${esc(it.label)}</td><td class="px-4 py-2.5 text-right font-mono">${f2(it.mean)}</td><td class="px-4 py-2.5 text-right font-mono text-slate-500">${f2(it.sd)}</td><td class="px-4 py-2.5 text-slate-600">${evalLevel(it.mean)}</td></tr>`);
+                });
+            });
+            rowsHtml.push(`<tr class="bg-emerald-50 font-display font-bold text-emerald-900"><td class="px-4 py-3">รวมทุกด้าน</td><td class="px-4 py-3 text-right font-mono">${f2(st.overall.mean)}</td><td class="px-4 py-3 text-right font-mono">${f2(st.overall.sd)}</td><td class="px-4 py-3">${evalLevel(st.overall.mean)}</td></tr>`);
+            document.getElementById('eval-table-body').innerHTML = evalRows.length ? rowsHtml.join('') :
+                `<tr><td colspan="4" class="px-4 py-8 text-center text-slate-400">ยังไม่มีผลประเมิน</td></tr>`;
+
+            // open-ended
+            const listHtml = key => {
+                const items = evalRows.filter(r => String(r[key]).trim());
+                return items.length ? items.map(r => `<li class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-800">${esc(r[key])}</div><div class="text-[11px] text-slate-500 mt-1">${esc(r.name)} • ${esc(r.village)}</div></li>`).join('')
+                    : '<li class="text-slate-400">ยังไม่มีความคิดเห็น</li>';
+            };
+            document.getElementById('eval-hard-list').innerHTML = listHtml('hard');
+            document.getElementById('eval-suggest-list').innerHTML = listHtml('suggestion');
+
+            if (typeof Chart === 'undefined') return;
+            const sdPlugin = st; // for tooltips
+            if (chartEvalSection) chartEvalSection.destroy();
+            chartEvalSection = new Chart(document.getElementById('chartEvalSection'), {
+                type: 'bar',
+                data: {
+                    labels: st.sections.map(sec => sec.title.replace(/^ด้าน/, '')),
+                    datasets: [{ data: st.sections.map(sec => sec.mean ?? 0), backgroundColor: st.sections.map((_, k) => EVAL_SECTION_COLORS[k % 4]), borderRadius: 8, maxBarThickness: 64 }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { callbacks: { title: it => sdPlugin.sections[it[0].dataIndex].title, label: ctx => { const sec = sdPlugin.sections[ctx.dataIndex]; return `x̄ = ${f2(sec.mean)}, S.D. = ${f2(sec.sd)} (${evalLevel(sec.mean)})`; } } } },
+                    scales: { y: { min: 0, max: 5, ticks: { stepSize: 1 } }, x: { ticks: { font: { family: 'Prompt', size: 11 } }, grid: { display: false } } }
+                }
+            });
+            if (chartEvalItems) chartEvalItems.destroy();
+            chartEvalItems = new Chart(document.getElementById('chartEvalItems'), {
+                type: 'bar',
+                data: {
+                    labels: st.items.map((it, i) => `${i + 1}. ${it.label.length > 34 ? it.label.slice(0, 33) + '…' : it.label}`),
+                    datasets: [{ data: st.items.map(it => it.mean ?? 0), backgroundColor: st.items.map((_, i) => secColorOf(i)), borderRadius: 6, maxBarThickness: 22 }]
+                },
+                options: {
+                    indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { callbacks: { title: it => `${it[0].dataIndex + 1}. ${sdPlugin.items[it[0].dataIndex].label}`, label: ctx => { const it = sdPlugin.items[ctx.dataIndex]; return `x̄ = ${f2(it.mean)}, S.D. = ${f2(it.sd)} (${evalLevel(it.mean)})`; } } } },
+                    scales: { x: { min: 0, max: 5, ticks: { stepSize: 1 } }, y: { ticks: { font: { family: 'Prompt', size: 11 } }, grid: { display: false } } }
+                }
+            });
+        }
+
+        function copyEvalTable() {
+            const st = computeEvalStats();
+            const lines = [['รายการประเมิน', 'x̄', 'S.D.', 'ระดับ'].join('\t')];
+            st.sections.forEach(sec => {
+                lines.push([sec.title, f2(sec.mean), f2(sec.sd), evalLevel(sec.mean)].join('\t'));
+                sec.idx.forEach(i => { const it = st.items[i]; lines.push([`  ${i + 1}. ${it.label}`, f2(it.mean), f2(it.sd), evalLevel(it.mean)].join('\t')); });
+            });
+            lines.push(['รวมทุกด้าน', f2(st.overall.mean), f2(st.overall.sd), evalLevel(st.overall.mean)].join('\t'));
+            lines.push(`จำนวนผู้ประเมิน ${evalRows.length} คน`);
+            const txt = lines.join('\n');
+            (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(
+                () => showToast('คัดลอกตารางแล้ว วางใน Excel หรือ Word ได้เลย'),
+                () => showToast('คัดลอกไม่สำเร็จ', 'error'));
+        }
+
         async function saveCurrentRecord() {
             syncMetaFromDOM();
             if (!state.meta.recorder) {
@@ -5772,6 +6163,11 @@
                 showToast('กรุณากรอกบ้านเลขที่ในขั้นตอนที่ 1 ก่อนบันทึก', 'error');
                 goStep(1);
                 setTimeout(() => document.getElementById('meta-house-no')?.focus(), 120);
+                return;
+            }
+            // ประเมินเว็บไซต์ก่อนส่งข้อมูลเข้า Google Sheets (ครั้งเดียวต่อผู้บันทึก, ไม่ใช้กับผู้ดูแลระบบ)
+            if (getSheetsUrl() && !isAdmin && !hasEvaluated(state.meta.recorder)) {
+                openEvalModal(() => saveCurrentRecord());
                 return;
             }
             const sum = computeSummary();
@@ -6214,6 +6610,12 @@ function doGet(e) {
   if (action === 'login') {
     return jsonOut({ ok: true });
   }
+  if (action === 'evaluations') {
+    const shE = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('ผลประเมินเว็บไซต์');
+    if (!shE || shE.getLastRow() < 1) return jsonOut({ ok: true, header: [], rows: [] });
+    const allE = shE.getRange(1, 1, shE.getLastRow(), shE.getLastColumn()).getDisplayValues();
+    return jsonOut({ ok: true, header: allE[0], rows: allE.slice(1) });
+  }
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sh = ss.getSheetByName('สรุปภาพรวมรายพื้นที่');
   if (!sh || sh.getLastRow() < 2) return jsonOut({ ok: true, records: [] });
@@ -6244,6 +6646,17 @@ function doPost(e) {
   try {
     const rec = JSON.parse(e.postData.contents);
     const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (rec.type === 'evaluation') {
+      let shEval = ss.getSheetByName('ผลประเมินเว็บไซต์');
+      if (!shEval) {
+        shEval = ss.insertSheet('ผลประเมินเว็บไซต์');
+        shEval.appendRow(['เวลาประเมิน', 'ชื่อผู้บันทึก', 'หมู่บ้าน'].concat((rec.questions || []).map((q, i) => (i + 1) + '. ' + q)).concat(['คะแนนเฉลี่ย', 'ส่วนที่กรอกยาก/ไม่เข้าใจ', 'ข้อเสนอแนะ']));
+      }
+      const dE = rec.savedAt ? new Date(rec.savedAt) : new Date();
+      const tE = Utilities.formatDate(dE, 'Asia/Bangkok', 'dd/MM/') + (Number(Utilities.formatDate(dE, 'Asia/Bangkok', 'yyyy')) + 543) + Utilities.formatDate(dE, 'Asia/Bangkok', ' HH:mm:ss');
+      shEval.appendRow(["'" + tE, rec.recorder || '', rec.village || ''].concat(rec.scores || []).concat([Math.round((Number(rec.average) || 0) * 100) / 100, rec.hard || '', rec.suggestion || '']));
+      return jsonOut({ ok: true });
+    }
     const house = "'" + (rec.meta.houseNo || '');
     const others = (rec.otherActivities || []).map(o => o.name).join(', ');
     const period = (rec.meta.periodStart && rec.meta.periodEnd) ? (rec.meta.periodStart + ' ถึง ' + rec.meta.periodEnd) : '';
@@ -6851,12 +7264,13 @@ function jsonOut(obj) {
             updateSheetsStatusUI();
             renderActivitySelector();
             updateAllTotals();
-            goStep(location.hash === '#summary' ? 5 : 1);
+            goStep(location.hash === '#summary' ? 5 : (location.hash === '#evaluation' && isAdmin) ? 6 : 1);
             if (typeof lucide !== 'undefined') lucide.createIcons();
         });
         window.addEventListener('hashchange', () => {
             if (location.hash === '#summary' && state.currentStep !== 5) goStep(5);
-            else if (location.hash === '#entry' && state.currentStep === 5) goStep(lastEntryStep || 1);
+            else if (location.hash === '#evaluation' && isAdmin && state.currentStep !== 6) goStep(6);
+            else if (location.hash === '#entry' && state.currentStep >= 5) goStep(lastEntryStep || 1);
         });
     </script>
 </body>
