@@ -6161,6 +6161,8 @@
                 setTimeout(() => document.getElementById('meta-house-no')?.focus(), 120);
                 return;
             }
+            // ต้องกรอกข้อมูลคำนวณครบทุกช่องก่อนบันทึก
+            if (!requireActivityInputs()) return;
             // ประเมินเว็บไซต์ก่อนส่งข้อมูลเข้า Google Sheets (ครั้งเดียวต่อผู้บันทึก, ไม่ใช้กับผู้ดูแลระบบ)
             if (getSheetsUrl() && !isAdmin && !hasEvaluated(state.meta.recorder)) {
                 openEvalModal(() => saveCurrentRecord());
@@ -7145,8 +7147,57 @@ function jsonOut(obj) {
             return canvas.toDataURL('image/png');
         }
 
+        // ==================== ตรวจว่ากรอกข้อมูลคำนวณครบทุกช่อง ====================
+        function findMissingActivityInputs() {
+            const container = document.getElementById('dynamic-forms-container');
+            if (!container) return [];
+            const selected = ACTIVITIES.filter(a => state.selected.has(a.id));
+            if (selected.some(a => !document.getElementById(`act-card-${a.id}`))) renderDynamicForms();
+            const missing = [];
+            selected.forEach(a => {
+                const card = document.getElementById(`act-card-${a.id}`);
+                if (!card) return;
+                card.querySelectorAll('input[type="number"]:not([disabled])').forEach(inp => {
+                    // ข้ามช่องที่อยู่ในส่วนที่ซ่อนไว้ภายในการ์ด
+                    for (let el = inp.parentElement; el && el !== card; el = el.parentElement) {
+                        if (el.classList.contains('hidden')) return;
+                    }
+                    if (String(inp.value).trim() === '') missing.push({ actId: a.id, input: inp });
+                });
+            });
+            return missing;
+        }
+
+        function clearMissingMark(inp) {
+            inp.classList.remove('!border-rose-500', '!bg-rose-50', 'ring-2', 'ring-rose-300');
+        }
+
+        // คืนค่า true ถ้ากรอกครบ; ถ้าไม่ครบจะพาไปขั้นตอนที่ 3 และเลื่อนไปที่ช่องแรกที่ยังว่าง
+        function requireActivityInputs() {
+            const missing = findMissingActivityInputs();
+            if (!missing.length) return true;
+            const acts = [...new Set(missing.map(m => m.actId))];
+            if (state.currentStep !== 3) goStep(3);
+            // goStep อาจวาดฟอร์มใหม่ จึงหาช่องว่างอีกครั้ง
+            const fresh = findMissingActivityInputs();
+            fresh.forEach(({ input }) => {
+                input.classList.add('!border-rose-500', '!bg-rose-50', 'ring-2', 'ring-rose-300');
+                input.addEventListener('input', () => { if (String(input.value).trim() !== '') clearMissingMark(input); }, { once: false });
+            });
+            showToast(`กรอกข้อมูลยังไม่ครบ ${fresh.length} ช่อง ในกิจกรรม ${acts.join(', ')} (ช่องที่ไม่มีข้อมูลให้ใส่ 0)`, 'error');
+            const first = fresh[0]?.input;
+            if (first) {
+                setTimeout(() => {
+                    first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    first.focus({ preventScroll: true });
+                }, 120);
+            }
+            return false;
+        }
+
         function openReceiptModal() {
             syncMetaFromDOM();
+            if (!requireActivityInputs()) return;
             try {
                 lastReceiptDataUrl = generateReceiptDataUrl();
                 const img = document.getElementById('receipt-preview-img');
