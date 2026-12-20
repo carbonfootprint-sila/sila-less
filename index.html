@@ -2082,10 +2082,10 @@
                         shortTitle: '3.6.4 Solar Lighting',
                         columns: [
                             { key: 'area', label: 'พื้นที่ติดตั้ง', type: 'text', default: '', width: 'min-w-[140px]', placeholder: 'เช่น ถนนซอย 1' },
-                            { key: 'B', label: 'วัตต์โคม (W)', type: 'number', default: 100, width: 'min-w-[100px]', step: '5' },
+                            { key: 'B', label: 'วัตต์โคม (W)', type: 'number', default: '', width: 'min-w-[100px]', step: '5' },
                             { key: 'C', label: 'จำนวนโคม', type: 'number', default: 0, width: 'min-w-[95px]', step: '1' },
-                            { key: 'D', label: 'ชม./วัน', type: 'number', default: 10, width: 'min-w-[90px]', step: '0.5' },
-                            { key: 'E', label: 'จำนวนวัน', type: 'number', default: 365, width: 'min-w-[95px]', step: '1' },
+                            { key: 'D', label: 'ชม./วัน', type: 'number', default: '', width: 'min-w-[90px]', step: '0.5' },
+                            { key: 'E', label: 'จำนวนวัน', type: 'number', default: '', width: 'min-w-[95px]', step: '1' },
                             { key: 'F', label: 'ไฟในระบบ (kWh)', type: 'number', default: 0, width: 'min-w-[115px]', step: '1' }
                         ],
                         calcRow(r) {
@@ -2101,10 +2101,10 @@
                         shortTitle: '3.6.5 Solar Pump',
                         columns: [
                             { key: 'area', label: 'พื้นที่ติดตั้ง', type: 'text', default: '', width: 'min-w-[140px]', placeholder: 'เช่น แปลงเกษตรชุมชน' },
-                            { key: 'B', label: 'กำลังปั๊ม (kW)', type: 'number', default: 1.5, width: 'min-w-[105px]', step: '0.001' },
-                            { key: 'C', label: 'จำนวนปั๊ม', type: 'number', default: 1, width: 'min-w-[95px]', step: '1' },
-                            { key: 'D', label: 'ชม./วัน', type: 'number', default: 5, width: 'min-w-[90px]', step: '0.5' },
-                            { key: 'E', label: 'จำนวนวัน', type: 'number', default: 200, width: 'min-w-[95px]', step: '1' },
+                            { key: 'B', label: 'กำลังปั๊ม (kW)', type: 'number', default: '', width: 'min-w-[105px]', step: '0.001' },
+                            { key: 'C', label: 'จำนวนปั๊ม', type: 'number', default: '', width: 'min-w-[95px]', step: '1' },
+                            { key: 'D', label: 'ชม./วัน', type: 'number', default: '', width: 'min-w-[90px]', step: '0.5' },
+                            { key: 'E', label: 'จำนวนวัน', type: 'number', default: '', width: 'min-w-[95px]', step: '1' },
                             { key: 'F', label: 'แหล่งไฟฟ้าเดิม', type: 'select', options: ['น้ำมันดีเซล', 'ไฟฟ้าจากระบบสายส่ง'], default: 'น้ำมันดีเซล', width: 'min-w-[165px]' }
                         ],
                         calcRow(r) {
@@ -7148,22 +7148,45 @@ function jsonOut(obj) {
         }
 
         // ==================== ตรวจว่ากรอกข้อมูลคำนวณครบทุกช่อง ====================
+        // แบบ B: แต่ละตาราง (ข้อย่อย) ที่เริ่มกรอกแล้ว ต้องกรอกให้ครบทุกช่อง
+        //        ตารางที่ปล่อยว่างทั้งหมด = ไม่ได้ทำข้อย่อยนั้น (ไม่ต้องใส่ 0)
+        //        แต่ละกิจกรรมที่เลือกต้องกรอกอย่างน้อย 1 ตาราง
         function findMissingActivityInputs() {
             const container = document.getElementById('dynamic-forms-container');
             if (!container) return [];
             const selected = ACTIVITIES.filter(a => state.selected.has(a.id));
             if (selected.some(a => !document.getElementById(`act-card-${a.id}`))) renderDynamicForms();
             const missing = [];
+            const isShown = (el, card) => {
+                for (let n = el.parentElement; n && n !== card; n = n.parentElement) {
+                    if (n.classList.contains('hidden')) return false;
+                }
+                return true;
+            };
             selected.forEach(a => {
                 const card = document.getElementById(`act-card-${a.id}`);
                 if (!card) return;
-                card.querySelectorAll('input[type="number"]:not([disabled])').forEach(inp => {
-                    // ข้ามช่องที่อยู่ในส่วนที่ซ่อนไว้ภายในการ์ด
-                    for (let el = inp.parentElement; el && el !== card; el = el.parentElement) {
-                        if (el.classList.contains('hidden')) return;
-                    }
-                    if (String(inp.value).trim() === '') missing.push({ actId: a.id, input: inp });
-                });
+                const blocks = [...card.querySelectorAll('table')]
+                    .filter(t => isShown(t, card))
+                    .map(t => [...t.querySelectorAll('input[type="number"]:not([disabled])')]
+                        .filter(i => isShown(i, card) && !String(i.getAttribute('oninput') || '').includes("'targetSeq'")))
+                    .filter(inputs => inputs.length);
+                const isEmpty = i => String(i.value).trim() === '';
+                // ค่าที่ระบบใส่ไว้ให้ล่วงหน้า (เช่น 3.6.4 / 3.6.5) ไม่ถือว่า "เริ่มกรอก"
+                const defaultOf = i => {
+                    const m = String(i.getAttribute('oninput') || '').match(/onSolarSubInput\('([\d.]+)',\s*\d+,\s*'(\w+)'/);
+                    if (!m) return null;
+                    const sub = ACTIVITIES.find(x => x.id === '3.6')?.subTypes?.find(st => st.id === m[1]);
+                    const col = sub?.columns?.find(c => c.key === m[2]);
+                    return col && col.default !== '' && col.default !== 0 ? String(col.default) : null;
+                };
+                const userTyped = i => !isEmpty(i) && String(Number(i.value)) !== (defaultOf(i) ?? '__none__');
+                const started = blocks.filter(inputs => inputs.some(userTyped));
+                if (!started.length && blocks.length) {
+                    blocks[0].filter(isEmpty).forEach(input => missing.push({ actId: a.id, input }));
+                    return;
+                }
+                started.forEach(inputs => inputs.filter(isEmpty).forEach(input => missing.push({ actId: a.id, input })));
             });
             return missing;
         }
