@@ -6859,7 +6859,7 @@ function jsonOut(obj) {
             const houseLines = wrapCanvasText(tCtx, state.meta.houseNo || '-', innerW - 140);
             const recorderLines = wrapCanvasText(tCtx, state.meta.recorder || '-', innerW - 140);
 
-            const metaExtraH = (villageLines.length - 1) * 28 + (houseLines.length - 1) * 28 + (recorderLines.length - 1) * 28;
+            const metaExtraH = (villageLines.length - 1) * 28 + (houseLines.length - 1) * 28 + (recorderLines.length - 1) * 28 + 34;
             const itemsCount = Math.max(1, receiptItems.length);
             const itemsHeight = itemsCount * 48 + 20;
             const H = 710 + metaExtraH + itemsHeight + 240;
@@ -6986,6 +6986,7 @@ function jsonOut(obj) {
 
             drawMetaRow('หมู่บ้าน (ต.ศิลา)', villageLines);
             drawMetaRow('บ้านเลขที่', houseLines);
+            drawMetaRow('พิกัด', [state.meta.coords || '-']);
             drawMetaRow('ผู้บันทึกข้อมูล', recorderLines);
             const fyNum = parseInt(state.meta.fiscalYearBE, 10);
             const fyText = fyNum
