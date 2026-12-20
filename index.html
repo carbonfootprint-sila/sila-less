@@ -6658,7 +6658,12 @@ function doPost(e) {
         'คะแนนเฉลี่ย': Math.round((Number(rec.average) || 0) * 100) / 100, 'ข้อเสนอแนะ': rec.suggestion || '' };
       qHeads.forEach((h, i) => { vals[h] = (rec.scores || [])[i]; });
       const heads = shEval.getRange(1, 1, 1, shEval.getLastColumn()).getValues()[0].map(h => String(h).trim());
-      shEval.appendRow(heads.map(h => (h in vals && vals[h] !== undefined) ? vals[h] : ''));
+      // คอลัมน์คำถามจับคู่ด้วยเลขข้อหน้าหัวคอลัมน์ (เช่น "6.") แก้ข้อความหัวคอลัมน์ได้โดยคะแนนไม่หาย
+      shEval.appendRow(heads.map(h => {
+        const mNum = h.match(/^(\\d+)\\s*\\./);
+        if (mNum) { const v = (rec.scores || [])[Number(mNum[1]) - 1]; return v === undefined ? '' : v; }
+        return (h in vals && vals[h] !== undefined) ? vals[h] : '';
+      }));
       return jsonOut({ ok: true });
     }
     const house = "'" + (rec.meta.houseNo || '');
