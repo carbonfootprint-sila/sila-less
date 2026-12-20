@@ -6038,13 +6038,16 @@
                 const res = await fetch(`${url}?action=evaluations&key=${encodeURIComponent(getAdminKey())}`);
                 const json = await res.json();
                 if (!json || json.ok !== true) throw new Error((json && json.error) || 'fail');
-                const header = json.header || [];
-                const qCount = Math.max(0, header.length - 6);
-                evalQuestionLabels = header.slice(3, 3 + qCount).map(h => String(h).replace(/^\d+\.\s*/, ''));
-                evalRows = (json.rows || []).map(r => ({
-                    time: r[0], name: r[1], village: r[2],
-                    scores: r.slice(3, 3 + qCount).map(v => v === '' ? null : Number(v)),
-                    hard: r[3 + qCount + 1] || '', suggestion: r[3 + qCount + 2] || ''
+                const header = (json.header || []).map(h => String(h).trim());
+                const col = name => header.indexOf(name);
+                // คอลัมน์คำถาม = หัวคอลัมน์ที่ขึ้นต้นด้วย "เลขข้อ."
+                const qCols = header.map((h, i) => /^\d+\.\s*/.test(h) ? i : -1).filter(i => i >= 0);
+                evalQuestionLabels = qCols.map(i => header[i].replace(/^\d+\.\s*/, ''));
+                const iName = col('ชื่อผู้บันทึก'), iVil = col('หมู่บ้าน'), iTime = col('เวลาประเมิน'), iSug = col('ข้อเสนอแนะ');
+                evalRows = (json.rows || []).filter(r => r.some(v => String(v).trim() !== '')).map(r => ({
+                    time: iTime >= 0 ? r[iTime] : '', name: iName >= 0 ? r[iName] : '', village: iVil >= 0 ? r[iVil] : '',
+                    scores: qCols.map(i => (r[i] === '' || r[i] === undefined) ? null : Number(r[i])),
+                    suggestion: iSug >= 0 ? (r[iSug] || '') : ''
                 }));
                 status.classList.add('hidden');
                 renderEvaluationResults();
@@ -6641,13 +6644,19 @@ function doPost(e) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     if (rec.type === 'evaluation') {
       let shEval = ss.getSheetByName('ผลประเมินเว็บไซต์');
+      const qHeads = (rec.questions || []).map((q, i) => (i + 1) + '. ' + q);
       if (!shEval) {
         shEval = ss.insertSheet('ผลประเมินเว็บไซต์');
-        shEval.appendRow(['เวลาประเมิน', 'ชื่อผู้บันทึก', 'หมู่บ้าน'].concat((rec.questions || []).map((q, i) => (i + 1) + '. ' + q)).concat(['คะแนนเฉลี่ย', 'ส่วนที่กรอกยาก/ไม่เข้าใจ', 'ข้อเสนอแนะ']));
+        shEval.appendRow(['เวลาประเมิน', 'ชื่อผู้บันทึก', 'หมู่บ้าน'].concat(qHeads).concat(['คะแนนเฉลี่ย', 'ข้อเสนอแนะ']));
       }
       const dE = rec.savedAt ? new Date(rec.savedAt) : new Date();
       const tE = Utilities.formatDate(dE, 'Asia/Bangkok', 'dd/MM/') + (Number(Utilities.formatDate(dE, 'Asia/Bangkok', 'yyyy')) + 543) + Utilities.formatDate(dE, 'Asia/Bangkok', ' HH:mm:ss');
-      shEval.appendRow(["'" + tE, rec.recorder || '', rec.village || ''].concat(rec.scores || []).concat([Math.round((Number(rec.average) || 0) * 100) / 100, rec.hard || '', rec.suggestion || '']));
+      // เขียนค่าตามชื่อหัวคอลัมน์ (ลบ/สลับคอลัมน์ในชีตได้โดยข้อมูลไม่เลื่อน)
+      const vals = { 'เวลาประเมิน': "'" + tE, 'ชื่อผู้บันทึก': rec.recorder || '', 'หมู่บ้าน': rec.village || '',
+        'คะแนนเฉลี่ย': Math.round((Number(rec.average) || 0) * 100) / 100, 'ข้อเสนอแนะ': rec.suggestion || '' };
+      qHeads.forEach((h, i) => { vals[h] = (rec.scores || [])[i]; });
+      const heads = shEval.getRange(1, 1, 1, shEval.getLastColumn()).getValues()[0].map(h => String(h).trim());
+      shEval.appendRow(heads.map(h => (h in vals && vals[h] !== undefined) ? vals[h] : ''));
       return jsonOut({ ok: true });
     }
     const house = "'" + (rec.meta.houseNo || '');
