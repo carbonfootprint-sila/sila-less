@@ -6948,7 +6948,7 @@ function jsonOut(obj) {
          */
         function generateReceiptDataUrl(opts) {
             if (!opts) syncMetaFromDOM();
-            const M = opts?.meta || M;
+            const M = opts?.meta || state.meta;
             const sum = opts?.sum || computeSummary();
 
             const receiptItems = [];
