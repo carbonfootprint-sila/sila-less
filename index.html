@@ -6194,6 +6194,8 @@
                     actCount: sum.byActivity.length,
                     byActivity: sum.byActivity.map(a => ({
                         id: a.id, title: a.title, baseline: a.baseline, project: a.project, reduction: a.reduction, waste: a.waste,
+                        subs: (a.subBreakdown || []).filter(x => x.baseline !== 0 || x.project !== 0 || x.reduction !== 0)
+                            .map(x => ({ id: x.id, title: x.shortTitle || x.title, baseline: x.baseline, project: x.project, reduction: x.reduction })),
                         inputs: (() => { try { const act = ACTIVITIES.find(x => x.id === a.id); return act ? activityInputsText(act, sum) : ''; } catch (e) { return ''; } })()
                     }))
                 }
@@ -6477,8 +6479,14 @@
             }
             const titleOf = a => a.title || (ACTIVITIES.find(x => x.id === a.id)?.title) || a.id;
             return `
-                <div class="px-4 pb-4 space-y-3">
-                    <div class="text-xs font-display font-bold text-slate-700">กิจกรรมที่เลือกทำ (${acts.length} กิจกรรม)</div>
+                <div class="px-4 pb-4 space-y-3" onclick="event.stopPropagation()">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="text-xs font-display font-bold text-slate-700">กิจกรรมที่เลือกทำ (${acts.length} กิจกรรม)</div>
+                        ${acts.length ? `<button type="button" onclick="event.stopPropagation(); openRecordReceipt('${escHtml(String(r.id))}')"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-display text-xs font-semibold shadow-sm">
+                            <i data-lucide="receipt" class="w-3.5 h-3.5"></i> ดูใบเสร็จ / ดาวน์โหลด
+                        </button>` : ''}
+                    </div>
                     ${acts.map(a => `
                         <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
                             <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
@@ -6725,12 +6733,13 @@ function doGet(e) {
   // กิจกรรมของแต่ละบ้าน จากชีตรายละเอียดรายกิจกรรม
   const shD = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('รายละเอียดรายกิจกรรม');
   if (shD && shD.getLastRow() >= 2) {
-    const dRows = shD.getRange(2, 1, shD.getLastRow() - 1, 11).getValues();
+    const dCols = Math.max(11, Math.min(12, shD.getLastColumn()));
+    const dRows = shD.getRange(2, 1, shD.getLastRow() - 1, dCols).getValues();
     const byId = {};
     dRows.forEach(d => {
       const k = String(d[0]);
       if (!byId[k]) byId[k] = [];
-      byId[k].push({ id: String(d[4]), title: String(d[5]), baseline: Number(d[6]) || 0, project: Number(d[7]) || 0, reduction: Number(d[8]) || 0, waste: Number(d[9]) || 0, inputs: String(d[10] || '') });
+      byId[k].push({ id: String(d[4]), title: String(d[5]), baseline: Number(d[6]) || 0, project: Number(d[7]) || 0, reduction: Number(d[8]) || 0, waste: Number(d[9]) || 0, inputs: String(d[10] || ''), subs: (function () { try { return d[11] ? JSON.parse(String(d[11])) : []; } catch (err) { return []; } })() });
     });
     records.forEach(rec => { rec.summary.byActivity = byId[String(rec.id)] || []; });
   }
@@ -6796,9 +6805,10 @@ function doPost(e) {
     let shAct = ss.getSheetByName('รายละเอียดรายกิจกรรม');
     if (!shAct) {
       shAct = ss.insertSheet('รายละเอียดรายกิจกรรม');
-      shAct.appendRow(['RecordID', 'ชื่อสถานที่', 'บ้านเลขที่', 'หมู่บ้าน', 'รหัสกิจกรรม', 'ชื่อกิจกรรม', 'Baseline (kgCO2eq)', 'Project (kgCO2eq)', 'Reduction (kgCO2eq)', 'ลดขยะ (กก.)', 'ข้อมูลที่กรอก']);
+      shAct.appendRow(['RecordID', 'ชื่อสถานที่', 'บ้านเลขที่', 'หมู่บ้าน', 'รหัสกิจกรรม', 'ชื่อกิจกรรม', 'Baseline (kgCO2eq)', 'Project (kgCO2eq)', 'Reduction (kgCO2eq)', 'ลดขยะ (กก.)', 'ข้อมูลที่กรอก', 'รายการย่อย (ใบเสร็จ)']);
     }
     if (shAct.getRange(1, 11).getValue() === '') shAct.getRange(1, 11).setValue('ข้อมูลที่กรอก');
+    if (shAct.getRange(1, 12).getValue() === '') shAct.getRange(1, 12).setValue('รายการย่อย (ใบเสร็จ)');
     const m = shAct.getLastRow() - 1;
     if (m > 0) {
       const aIds = shAct.getRange(2, 1, m, 1).getValues();
@@ -6807,7 +6817,7 @@ function doPost(e) {
       }
     }
     (rec.summary.byActivity || []).forEach(a => {
-      shAct.appendRow([rec.id, rec.meta.placeName, house, rec.meta.targetGroup, a.id, a.title, a.baseline, a.project, a.reduction, a.waste, a.inputs ? "'" + a.inputs : '']);
+      shAct.appendRow([rec.id, rec.meta.placeName, house, rec.meta.targetGroup, a.id, a.title, a.baseline, a.project, a.reduction, a.waste, a.inputs ? "'" + a.inputs : '', (a.subs && a.subs.length) ? JSON.stringify(a.subs) : '']);
     });
 
     return jsonOut({ ok: true, id: rec.id });
@@ -6910,6 +6920,7 @@ function jsonOut(obj) {
 
         // ==================== ECO-RECEIPT IMAGE GENERATOR (.PNG) ====================
         let lastReceiptDataUrl = '';
+        let lastReceiptFileBase = '';
 
         /**
          * Wraps long Thai/English text to fit within maxWidth on a Canvas 2D context
@@ -6935,9 +6946,10 @@ function jsonOut(obj) {
         /**
          * Draws a high-resolution receipt-style summary image using HTML5 Canvas
          */
-        function generateReceiptDataUrl() {
-            syncMetaFromDOM();
-            const sum = computeSummary();
+        function generateReceiptDataUrl(opts) {
+            if (!opts) syncMetaFromDOM();
+            const M = opts?.meta || M;
+            const sum = opts?.sum || computeSummary();
 
             const receiptItems = [];
             sum.byActivity.forEach(a => {
@@ -6973,9 +6985,9 @@ function jsonOut(obj) {
             const tempCanvas = document.createElement('canvas');
             const tCtx = tempCanvas.getContext('2d');
             tCtx.font = '600 22px Prompt, Sarabun, sans-serif';
-            const villageLines = wrapCanvasText(tCtx, `${state.meta.targetGroup || SILA_VILLAGES[0]} (ต.ศิลา)`, innerW - 140);
-            const houseLines = wrapCanvasText(tCtx, state.meta.houseNo || '-', innerW - 140);
-            const recorderLines = wrapCanvasText(tCtx, state.meta.recorder || '-', innerW - 140);
+            const villageLines = wrapCanvasText(tCtx, `${M.targetGroup || SILA_VILLAGES[0]} (ต.ศิลา)`, innerW - 140);
+            const houseLines = wrapCanvasText(tCtx, M.houseNo || '-', innerW - 140);
+            const recorderLines = wrapCanvasText(tCtx, M.recorder || '-', innerW - 140);
 
             const metaExtraH = (villageLines.length - 1) * 28 + (houseLines.length - 1) * 28 + (recorderLines.length - 1) * 28 + 34;
             const itemsCount = Math.max(1, receiptItems.length);
@@ -7069,7 +7081,7 @@ function jsonOut(obj) {
             ctx.font = '600 19px Prompt, Sarabun, sans-serif';
             ctx.fillText('เทศบาลเมืองศิลา • โครงการ LESS (อบก.)', W / 2, y);
 
-            const now = new Date();
+            const now = opts?.date || new Date();
             const refNo = 'LESS-' + now.getFullYear().toString().slice(-2) +
                 String(now.getMonth() + 1).padStart(2, '0') +
                 String(now.getDate()).padStart(2, '0') + '-' +
@@ -7104,14 +7116,14 @@ function jsonOut(obj) {
 
             drawMetaRow('หมู่บ้าน (ต.ศิลา)', villageLines);
             drawMetaRow('บ้านเลขที่', houseLines);
-            drawMetaRow('พิกัด', [state.meta.coords || '-']);
+            drawMetaRow('พิกัด', [M.coords || '-']);
             drawMetaRow('ผู้บันทึกข้อมูล', recorderLines);
-            const fyNum = parseInt(state.meta.fiscalYearBE, 10);
+            const fyNum = parseInt(M.fiscalYearBE, 10);
             const fyText = fyNum
                 ? `${fyNum} (1 ต.ค. ${fyNum - 1} – 30 ก.ย. ${fyNum})`
-                : (formatProjectPeriod() || '-');
+                : (formatProjectPeriod(M) || '-');
             drawMetaRow('ปีงบประมาณ', [fyText]);
-            drawMetaRow('ประจำเดือน', [formatPeriodText(state.meta)]);
+            drawMetaRow('ประจำเดือน', [formatPeriodText(M)]);
 
             y += 8;
             drawDashedLine(y);
@@ -7327,6 +7339,7 @@ function jsonOut(obj) {
             if (!requireActivityInputs()) return;
             try {
                 lastReceiptDataUrl = generateReceiptDataUrl();
+                lastReceiptFileBase = '';
                 const img = document.getElementById('receipt-preview-img');
                 if (img) img.src = lastReceiptDataUrl;
                 const modal = document.getElementById('receipt-modal');
@@ -7336,6 +7349,62 @@ function jsonOut(obj) {
             } catch (err) {
                 console.error('Receipt error:', err);
                 showToast('ไม่สามารถสร้างภาพใบเสร็จได้ กรุณาลองใหม่อีกครั้ง', 'error');
+            }
+        }
+
+        // แปลงเวลาบันทึกจาก Sheets ('dd/MM/พ.ศ. HH:mm:ss') หรือ ISO เป็น Date
+        function parseSavedAtDate(v) {
+            if (!v) return null;
+            const m = String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+            if (m) {
+                let y = +m[3]; if (y > 2400) y -= 543;
+                return new Date(y, +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+            }
+            const d = new Date(v);
+            return isNaN(d) ? null : d;
+        }
+
+        // เปิดใบเสร็จย้อนหลังของรายการที่บันทึกไว้ (ผู้ดูแล)
+        function openRecordReceipt(id) {
+            const r = getMergedAllRecords().find(x => String(x.id) === String(id));
+            if (!r) { showToast('ไม่พบรายการนี้', 'error'); return; }
+            const acts = Array.isArray(r.summary?.byActivity) ? r.summary.byActivity : [];
+            if (!acts.length) { showToast('รายการนี้ไม่มีรายละเอียดกิจกรรม กด "ดึงข้อมูลจาก Sheets" ก่อน', 'error'); return; }
+            try {
+                const meta = { ...(r.meta || {}) };
+                const fy = recFiscalYear(r);
+                if (fy && !meta.fiscalYearBE) meta.fiscalYearBE = fy;
+                let exact = null;
+                if (r.data && Array.isArray(r.selected)) {
+                    try { exact = computeSummary({ ...state, meta, selected: new Set(r.selected), data: r.data, otherActivities: r.otherActivities || [] }); } catch (e) { exact = null; }
+                }
+                const sum = exact || {
+                    byActivity: acts.map(a => {
+                        const def = ACTIVITIES.find(x => x.id === a.id);
+                        const subs = Array.isArray(a.subs) ? a.subs : [];
+                        return {
+                            id: a.id, title: a.title || def?.title || a.id, shortTitle: def?.shortTitle,
+                            reduction: Number(a.reduction) || 0, waste: Number(a.waste) || 0,
+                            subBreakdown: subs.length ? subs.map(x => ({ id: x.id, title: x.title, shortTitle: x.title, baseline: Number(x.baseline) || 0, project: Number(x.project) || 0, reduction: Number(x.reduction) || 0 })) : null
+                        };
+                    }),
+                    totalRed: Number(r.summary?.totalRed) || acts.reduce((t, a) => t + (Number(a.reduction) || 0), 0),
+                    totalWaste: Number(r.summary?.totalWaste) || acts.reduce((t, a) => t + (Number(a.waste) || 0), 0)
+                };
+                const date = parseSavedAtDate(r.savedAt) || new Date();
+                lastReceiptDataUrl = generateReceiptDataUrl({ meta, sum, date });
+                const safe = `${meta.houseNo || ''}_${meta.targetGroup || 'Sila_LESS'}`.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40);
+                const ds = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+                lastReceiptFileBase = `EcoReceipt_${safe}_${ds}`;
+                const img = document.getElementById('receipt-preview-img');
+                if (img) img.src = lastReceiptDataUrl;
+                const modal = document.getElementById('receipt-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            } catch (err) {
+                console.error('Receipt error:', err);
+                showToast('ไม่สามารถสร้างภาพใบเสร็จได้', 'error');
             }
         }
 
@@ -7351,7 +7420,8 @@ function jsonOut(obj) {
             }
             const rawName = `${state.meta.houseNo || ''}_${state.meta.targetGroup || 'Sila_LESS'}`;
             const safePlace = rawName.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40);
-            const ok = await saveFile(`EcoReceipt_${safePlace}_${new Date().toISOString().slice(0, 10)}.png`, dataUrlToBytes(lastReceiptDataUrl));
+            const fileName = lastReceiptFileBase || `EcoReceipt_${safePlace}_${new Date().toISOString().slice(0, 10)}`;
+            const ok = await saveFile(`${fileName}.png`, dataUrlToBytes(lastReceiptDataUrl));
             if (ok) showToast('ดาวน์โหลดภาพใบเสร็จรักษ์โลก (.PNG) เรียบร้อยแล้ว');
         }
 
