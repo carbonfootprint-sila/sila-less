@@ -6423,6 +6423,52 @@
             if (expandedRecordIds.has(id)) expandedRecordIds.delete(id); else expandedRecordIds.add(id);
             renderHistoryList();
         }
+        function parseInputPairs(text) {
+            const parts = String(text).split(/,\s+/);
+            const out = []; let buf = '';
+            parts.forEach(p => {
+                const seg = buf ? buf + ', ' + p : p;
+                const i = seg.indexOf(' = ');
+                if (i >= 0) { out.push([seg.slice(0, i).trim(), seg.slice(i + 3).trim()]); buf = ''; }
+                else buf = seg;
+            });
+            if (buf) { if (out.length) out[out.length - 1][1] += ', ' + buf; else out.push(['', buf]); }
+            return out;
+        }
+
+        function renderInputsBlock(inputs) {
+            const lines = String(inputs || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
+            const groups = []; let cur = null;
+            lines.forEach(line => {
+                const m = line.match(/^แถว\s*(\d+)\s*:\s*(.*)$/);
+                if (m) {
+                    if (!cur) { cur = { title: '', rows: [] }; groups.push(cur); }
+                    cur.rows.push({ n: m[1], pairs: parseInputPairs(m[2]) });
+                } else {
+                    cur = { title: line.replace(/^=+\s*|\s*=+$/g, ''), rows: [] }; groups.push(cur);
+                }
+            });
+            const cell = v => `<span class="font-mono text-slate-900">${escHtml(v)}</span>`;
+            return groups.map(g => {
+                const head = g.title ? `<div class="mt-2 mb-1 text-[11px] font-bold text-slate-600 border-l-2 border-emerald-400 pl-2">${escHtml(g.title)}</div>` : '';
+                if (!g.rows.length) return head;
+                if (g.rows.length === 1) {
+                    return head + `<div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 bg-slate-50 rounded-lg px-3 py-2">${g.rows[0].pairs.map(([k, v]) => `
+                        <div class="flex justify-between gap-2 text-[11px] border-b border-dashed border-slate-200 py-0.5"><span class="text-slate-500">${escHtml(k)}</span>${cell(v)}</div>`).join('')}</div>`;
+                }
+                const keys = [];
+                g.rows.forEach(r => r.pairs.forEach(([k]) => { if (!keys.includes(k)) keys.push(k); }));
+                return head + `<div class="overflow-x-auto rounded-lg border border-slate-200">
+                    <table class="w-full text-[11px]">
+                        <thead class="bg-slate-100 text-slate-600"><tr><th class="px-2 py-1 text-center">#</th>${keys.map(k => `<th class="px-2 py-1 text-left font-semibold whitespace-nowrap">${escHtml(k)}</th>`).join('')}</tr></thead>
+                        <tbody class="divide-y divide-slate-100">${g.rows.map((r, i) => {
+                            const map = Object.fromEntries(r.pairs);
+                            return `<tr class="${i % 2 ? 'bg-slate-50/60' : 'bg-white'}"><td class="px-2 py-1 text-center text-slate-400">${r.n}</td>${keys.map(k => `<td class="px-2 py-1 whitespace-nowrap">${map[k] !== undefined ? cell(map[k]) : '<span class="text-slate-300">-</span>'}</td>`).join('')}</tr>`;
+                        }).join('')}</tbody>
+                    </table></div>`;
+            }).join('');
+        }
+
         function renderRecordActivities(r) {
             const acts = Array.isArray(r.summary?.byActivity) ? r.summary.byActivity : [];
             const others = (r.others || (Array.isArray(r.otherActivities) ? r.otherActivities.join(', ') : '') || '').trim();
@@ -6431,26 +6477,20 @@
             }
             const titleOf = a => a.title || (ACTIVITIES.find(x => x.id === a.id)?.title) || a.id;
             return `
-                <div class="px-4 pb-4">
-                    <div class="rounded-xl border border-slate-200 overflow-hidden">
-                        <table class="w-full text-xs">
-                            <thead class="bg-slate-50 text-slate-600 font-display">
-                                <tr><th class="px-3 py-2 text-left">กิจกรรมที่เลือกทำ</th><th class="px-3 py-2 text-right whitespace-nowrap">ลดก๊าซ (kgCO₂eq)</th><th class="px-3 py-2 text-right whitespace-nowrap">ลดขยะ (กก.)</th></tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">
-                                ${acts.map(a => `
-                                    <tr class="align-top">
-                                        <td class="px-3 py-2">
-                                            <div class="font-semibold text-slate-800">${escHtml(titleOf(a))}</div>
-                                            ${a.inputs ? `<div class="text-[11px] text-slate-500 mt-0.5 whitespace-pre-line">${escHtml(a.inputs)}</div>` : ''}
-                                        </td>
-                                        <td class="px-3 py-2 text-right font-mono text-emerald-700">${fmt(a.reduction || 0)}</td>
-                                        <td class="px-3 py-2 text-right font-mono text-teal-700">${fmt(a.waste || 0)}</td>
-                                    </tr>`).join('')}
-                            </tbody>
-                        </table>
-                    </div>
-                    ${others ? `<div class="mt-2 text-xs text-slate-600"><span class="font-semibold">กิจกรรมอื่นๆ:</span> ${escHtml(others)}</div>` : ''}
+                <div class="px-4 pb-4 space-y-3">
+                    <div class="text-xs font-display font-bold text-slate-700">กิจกรรมที่เลือกทำ (${acts.length} กิจกรรม)</div>
+                    ${acts.map(a => `
+                        <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                            <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                                <div class="text-sm font-bold text-slate-900 leading-snug">${escHtml(titleOf(a))}</div>
+                                <div class="flex flex-wrap gap-1.5 shrink-0">
+                                    <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold whitespace-nowrap">ลดก๊าซ ${fmt(a.reduction || 0)} kgCO₂eq</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[11px] font-semibold whitespace-nowrap">ลดขยะ ${fmt(a.waste || 0)} กก.</span>
+                                </div>
+                            </div>
+                            ${a.inputs && a.inputs !== '#ERROR!' ? `<div class="mt-2">${renderInputsBlock(a.inputs)}</div>` : (a.inputs === '#ERROR!' ? `<div class="mt-2 text-[11px] text-rose-500">ข้อมูลที่กรอกแสดงไม่ได้ (บันทึกก่อนแก้ไขระบบ)</div>` : '')}
+                        </div>`).join('')}
+                    ${others ? `<div class="rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-700"><span class="font-bold text-slate-900">กิจกรรมอื่นๆ:</span> ${escHtml(others)}</div>` : ''}
                 </div>`;
         }
 
