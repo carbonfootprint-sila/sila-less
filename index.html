@@ -6417,6 +6417,43 @@
             return html;
         }
 
+        // ==================== กดดูกิจกรรมของแต่ละบ้าน (ผู้ดูแลระบบ) ====================
+        const expandedRecordIds = new Set();
+        function toggleRecordDetail(id) {
+            if (expandedRecordIds.has(id)) expandedRecordIds.delete(id); else expandedRecordIds.add(id);
+            renderHistoryList();
+        }
+        function renderRecordActivities(r) {
+            const acts = Array.isArray(r.summary?.byActivity) ? r.summary.byActivity : [];
+            const others = (r.others || (Array.isArray(r.otherActivities) ? r.otherActivities.join(', ') : '') || '').trim();
+            if (!acts.length && !others) {
+                return `<div class="px-4 pb-4 text-xs text-slate-500">ไม่มีรายละเอียดกิจกรรม (รายการนี้อาจบันทึกก่อนระบบเก็บรายละเอียด) — กด "ดึงข้อมูลจาก Sheets" เพื่อโหลดล่าสุด</div>`;
+            }
+            const titleOf = a => a.title || (ACTIVITIES.find(x => x.id === a.id)?.title) || a.id;
+            return `
+                <div class="px-4 pb-4">
+                    <div class="rounded-xl border border-slate-200 overflow-hidden">
+                        <table class="w-full text-xs">
+                            <thead class="bg-slate-50 text-slate-600 font-display">
+                                <tr><th class="px-3 py-2 text-left">กิจกรรมที่เลือกทำ</th><th class="px-3 py-2 text-right whitespace-nowrap">ลดก๊าซ (kgCO₂eq)</th><th class="px-3 py-2 text-right whitespace-nowrap">ลดขยะ (กก.)</th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${acts.map(a => `
+                                    <tr class="align-top">
+                                        <td class="px-3 py-2">
+                                            <div class="font-semibold text-slate-800">${escHtml(titleOf(a))}</div>
+                                            ${a.inputs ? `<div class="text-[11px] text-slate-500 mt-0.5 whitespace-pre-line">${escHtml(a.inputs)}</div>` : ''}
+                                        </td>
+                                        <td class="px-3 py-2 text-right font-mono text-emerald-700">${fmt(a.reduction || 0)}</td>
+                                        <td class="px-3 py-2 text-right font-mono text-teal-700">${fmt(a.waste || 0)}</td>
+                                    </tr>`).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                    ${others ? `<div class="mt-2 text-xs text-slate-600"><span class="font-semibold">กิจกรรมอื่นๆ:</span> ${escHtml(others)}</div>` : ''}
+                </div>`;
+        }
+
         function renderHistoryList() {
             const all = getMergedAllRecords();
             const keyword = (document.getElementById('admin-search-input')?.value || '').trim().toLowerCase();
@@ -6455,7 +6492,9 @@
             }
 
             listEl.innerHTML = summaryHtml + listHeader + filtered.map(r => `
-                <div class="p-4 rounded-2xl border border-slate-200 bg-white hover:border-emerald-300 transition flex flex-wrap items-center justify-between gap-3">
+                <div class="rounded-2xl border ${expandedRecordIds.has(r.id) ? 'border-emerald-400 ring-1 ring-emerald-200' : 'border-slate-200'} bg-white hover:border-emerald-300 transition">
+                <div class="p-4 flex flex-wrap items-center justify-between gap-3 cursor-pointer" role="button" tabindex="0" aria-expanded="${expandedRecordIds.has(r.id)}"
+                    onclick="toggleRecordDetail('${escHtml(r.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleRecordDetail('${escHtml(r.id)}')}">
                     <div class="min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-display font-semibold bg-emerald-50 text-emerald-800">${r.meta?.targetGroup || '-'}</span>
@@ -6473,8 +6512,11 @@
                             • ${r.summary?.actCount || 0} กิจกรรม
                         </div>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-1.5 text-xs font-display font-semibold text-emerald-700 shrink-0">
+                        ${expandedRecordIds.has(r.id) ? 'ซ่อนกิจกรรม ▲' : 'ดูกิจกรรม ▼'}
                     </div>
+                </div>
+                ${expandedRecordIds.has(r.id) ? renderRecordActivities(r) : ''}
                 </div>
             `).join('');
         }
@@ -6637,8 +6679,21 @@ function doGet(e) {
       deedNo: String(r[13] || ''),
       coords: String(r[14] || '')
     },
+    others: String(r[11] || ''),
     summary: { totalRed: Number(r[8]) || 0, totalWaste: Number(r[9]) || 0, actCount: Number(r[10]) || 0 }
   }));
+  // กิจกรรมของแต่ละบ้าน จากชีตรายละเอียดรายกิจกรรม
+  const shD = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('รายละเอียดรายกิจกรรม');
+  if (shD && shD.getLastRow() >= 2) {
+    const dRows = shD.getRange(2, 1, shD.getLastRow() - 1, 11).getValues();
+    const byId = {};
+    dRows.forEach(d => {
+      const k = String(d[0]);
+      if (!byId[k]) byId[k] = [];
+      byId[k].push({ id: String(d[4]), title: String(d[5]), baseline: Number(d[6]) || 0, project: Number(d[7]) || 0, reduction: Number(d[8]) || 0, waste: Number(d[9]) || 0, inputs: String(d[10] || '') });
+    });
+    records.forEach(rec => { rec.summary.byActivity = byId[String(rec.id)] || []; });
+  }
   return jsonOut({ ok: true, records: records.reverse() });
 }
 
@@ -6712,7 +6767,7 @@ function doPost(e) {
       }
     }
     (rec.summary.byActivity || []).forEach(a => {
-      shAct.appendRow([rec.id, rec.meta.placeName, house, rec.meta.targetGroup, a.id, a.title, a.baseline, a.project, a.reduction, a.waste, a.inputs || '']);
+      shAct.appendRow([rec.id, rec.meta.placeName, house, rec.meta.targetGroup, a.id, a.title, a.baseline, a.project, a.reduction, a.waste, a.inputs ? "'" + a.inputs : '']);
     });
 
     return jsonOut({ ok: true, id: rec.id });
